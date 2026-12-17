@@ -2,9 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Shenok.Back.EngagementService.Application.Common;
 using Shenok.Back.EngagementService.Application.Common.Interfaces;
+using Shenok.Back.EngagementService.Domain.Aggregates.Downloads;
+using Shenok.Back.EngagementService.Domain.Aggregates.Favorites;
 using Shenok.Back.EngagementService.Domain.Aggregates.ListeningRecords;
+using Shenok.Back.EngagementService.Domain.Aggregates.Playlists;
 using Shenok.Back.EngagementService.Domain.Aggregates.PlaySessions;
 using Shenok.Back.EngagementService.Domain.Aggregates.ScanReceipts;
+using Shenok.Back.EngagementService.Domain.Aggregates.Store;
 using Shenok.Back.EngagementService.Domain.Aggregates.UserPageRelationships;
 using Shenok.Back.EngagementService.Infrastructure.Persistence.Configurations;
 using Shenok.Back.EngagementService.Infrastructure.Persistence.Counters;
@@ -19,6 +23,10 @@ public sealed class EngagementDbContext : DbContext, IUnitOfWork
     public DbSet<ScanReceipt> ScanReceipts => Set<ScanReceipt>();
     public DbSet<PlaySession> PlaySessions => Set<PlaySession>();
     public DbSet<CounterCommand> CounterCommands => Set<CounterCommand>();
+    public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<Playlist> Playlists => Set<Playlist>();
+    public DbSet<Download> Downloads => Set<Download>();
+    public DbSet<StoreProduct> StoreProducts => Set<StoreProduct>();
 
     public EngagementDbContext(DbContextOptions<EngagementDbContext> options) : base(options)
     {
@@ -137,6 +145,22 @@ public sealed class EngagementDbContext : DbContext, IUnitOfWork
             case PlaySessionConfiguration.PrimaryKeyName:
             case PlaySessionConfiguration.TableName:
                 target = EngagementInsertTarget.PlaySession;
+                return true;
+            case FavoriteConfiguration.PrimaryKeyName:
+            case FavoriteConfiguration.TableName:
+                target = EngagementInsertTarget.Favorite;
+                return true;
+            case PlaylistConfiguration.PrimaryKeyName:
+            case PlaylistConfiguration.TableName:
+                target = EngagementInsertTarget.Playlist;
+                return true;
+            case DownloadConfiguration.PrimaryKeyName:
+            case DownloadConfiguration.TableName:
+                target = EngagementInsertTarget.Download;
+                return true;
+            case StoreProductConfiguration.PrimaryKeyName:
+            case StoreProductConfiguration.TableName:
+                target = EngagementInsertTarget.StoreProduct;
                 return true;
             default:
                 target = default;

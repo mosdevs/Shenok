@@ -159,6 +159,17 @@ internal sealed class FakeRelationships(EngagementMemory memory) : IUserPageRela
         memory.Stage(() => memory.Seed(relationship));
         return Task.CompletedTask;
     }
+
+    public Task<List<UserPageRelationship>> GetFollowedByUserAsync(UserId userId, int limit = 20, int offset = 0, CancellationToken ct = default)
+    {
+        var items = memory.Relationships
+            .Where(r => r.UserId == userId && r.IsFollowing)
+            .OrderByDescending(r => r.FollowedAt ?? DateTime.MinValue)
+            .Skip(offset)
+            .Take(limit)
+            .ToList();
+        return Task.FromResult<List<UserPageRelationship>>(items);
+    }
 }
 
 internal sealed class FakeListening(EngagementMemory memory) : IListeningRecordRepository

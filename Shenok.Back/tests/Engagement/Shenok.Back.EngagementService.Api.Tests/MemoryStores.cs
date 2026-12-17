@@ -110,6 +110,12 @@ internal sealed class EngagementMemory : IUnitOfWork
             return _relationships.GetValueOrDefault(new UserPageRelationshipId(userId, pageId));
     }
 
+    public IReadOnlyList<UserPageRelationship> FindByUser(UserId userId)
+    {
+        lock (_gate)
+            return _relationships.Values.Where(r => r.UserId == userId).ToArray();
+    }
+
     public ListeningRecord? Find(UserId userId, VoiceId voiceId)
     {
         lock (_gate)
@@ -179,6 +185,13 @@ internal sealed class MemoryRelationships(EngagementMemory memory) : IUserPageRe
     {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(memory.Find(userId, pageId));
+    }
+
+    public Task<List<UserPageRelationship>> GetFollowedByUserAsync(UserId userId, int limit = 20, int offset = 0, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var relationships = memory.FindByUser(userId);
+        return Task.FromResult(relationships.Skip(offset).Take(limit).ToList());
     }
 
     public Task UpdateAsync(UserPageRelationship relationship, CancellationToken ct = default)

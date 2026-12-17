@@ -20,7 +20,11 @@ public enum EngagementInsertTarget
     ScanReceipt,
     UserPageRelationship,
     ListeningRecord,
-    PlaySession
+    PlaySession,
+    Favorite,
+    Playlist,
+    Download,
+    StoreProduct
 }
 
 /// <summary>

@@ -153,6 +153,26 @@ internal sealed class FakeEngagement : IEngagementGateway
 
     public List<(Guid VoiceId, string SessionId, int Position, bool Completed, bool IsSeek)> Progress { get; } = [];
 
+    // Favorites
+    public List<(Guid UserId, Guid PageId)> Favorites { get; } = [];
+    public List<(Guid UserId, Guid PageId)> RemovedFavorites { get; } = [];
+
+    // Playlists
+    public List<(Guid UserId, string Name, IReadOnlyList<Guid> VoiceIds)> CreatedPlaylists { get; } = [];
+    public List<(Guid UserId, Guid PlaylistId, string Name)> UpdatedPlaylists { get; } = [];
+    public List<(Guid UserId, Guid PlaylistId, IReadOnlyList<Guid> VoiceIds)> ReplacedPlaylistVoices { get; } = [];
+    public List<(Guid UserId, Guid PlaylistId)> DeletedPlaylists { get; } = [];
+
+    // Downloads
+    public List<(Guid UserId, Guid VoiceId)> RequestedDownloads { get; } = [];
+    public List<(Guid UserId, Guid VoiceId)> CompletedDownloads { get; } = [];
+
+    // Store
+    public List<Guid> StoreProducts { get; } = [];
+
+    // Library
+    public List<(Guid UserId, int Limit, int Offset)> FollowingQueries { get; } = [];
+
     public Task<ScanUnlock> RegisterScanAsync(
         string scanId,
         Guid waveformId,
@@ -201,6 +221,115 @@ internal sealed class FakeEngagement : IEngagementGateway
     {
         Progress.Add((voiceId, playSessionId, positionSeconds, completed, isSeek));
         return Task.CompletedTask;
+    }
+
+    // Favorites
+    public Task<IReadOnlyList<FavoriteItem>> GetFavoritesAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken)
+    {
+        var items = Favorites
+            .Where(f => f.UserId == userId)
+            .Skip(offset)
+            .Take(limit)
+            .Select(f => new FavoriteItem(f.PageId, DateTimeOffset.UtcNow))
+            .ToList();
+        return Task.FromResult<IReadOnlyList<FavoriteItem>>(items);
+    }
+
+    public Task AddFavoriteAsync(Guid userId, Guid pageId, CancellationToken cancellationToken)
+    {
+        Favorites.Add((userId, pageId));
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveFavoriteAsync(Guid userId, Guid pageId, CancellationToken cancellationToken)
+    {
+        RemovedFavorites.Add((userId, pageId));
+        return Task.CompletedTask;
+    }
+
+    // Playlists
+    public Task<IReadOnlyList<PlaylistSummary>> GetPlaylistsAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken)
+    {
+        var items = CreatedPlaylists
+            .Where(p => p.UserId == userId)
+            .Skip(offset)
+            .Take(limit)
+            .Select((p, i) => new PlaylistSummary(Guid.NewGuid(), p.Name, p.VoiceIds.Count, DateTimeOffset.UtcNow))
+            .ToList();
+        return Task.FromResult<IReadOnlyList<PlaylistSummary>>(items);
+    }
+
+    public Task<CreatePlaylistResponse> CreatePlaylistAsync(Guid userId, string name, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken)
+    {
+        CreatedPlaylists.Add((userId, name, voiceIds));
+        return Task.FromResult(new CreatePlaylistResponse(Guid.NewGuid()));
+    }
+
+    public Task<PlaylistDetail?> GetPlaylistAsync(Guid userId, Guid playlistId, CancellationToken cancellationToken)
+    {
+        var playlist = CreatedPlaylists.FirstOrDefault(p => p.UserId == userId);
+        if (playlist == default)
+            return Task.FromResult<PlaylistDetail?>(null);
+        return Task.FromResult<PlaylistDetail?>(new PlaylistDetail(playlistId, playlist.Name, playlist.VoiceIds, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+    }
+
+    public Task UpdatePlaylistAsync(Guid userId, Guid playlistId, string name, CancellationToken cancellationToken)
+    {
+        UpdatedPlaylists.Add((userId, playlistId, name));
+        return Task.CompletedTask;
+    }
+
+    public Task ReplacePlaylistVoicesAsync(Guid userId, Guid playlistId, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken)
+    {
+        ReplacedPlaylistVoices.Add((userId, playlistId, voiceIds));
+        return Task.CompletedTask;
+    }
+
+    public Task DeletePlaylistAsync(Guid userId, Guid playlistId, CancellationToken cancellationToken)
+    {
+        DeletedPlaylists.Add((userId, playlistId));
+        return Task.CompletedTask;
+    }
+
+    // Downloads
+    public Task<IReadOnlyList<DownloadItem>> GetDownloadsAsync(Guid userId, string? status, int limit, int offset, CancellationToken cancellationToken)
+    {
+        var items = RequestedDownloads
+            .Where(d => d.UserId == userId)
+            .Skip(offset)
+            .Take(limit)
+            .Select(d => new DownloadItem(Guid.NewGuid(), d.VoiceId, null, "Pending", DateTimeOffset.UtcNow, null))
+            .ToList();
+        return Task.FromResult<IReadOnlyList<DownloadItem>>(items);
+    }
+
+    public Task<DownloadItem> RequestDownloadAsync(Guid userId, Guid voiceId, CancellationToken cancellationToken)
+    {
+        RequestedDownloads.Add((userId, voiceId));
+        return Task.FromResult(new DownloadItem(Guid.NewGuid(), voiceId, null, "Pending", DateTimeOffset.UtcNow, null));
+    }
+
+    public Task<DownloadItem> CompleteDownloadAsync(Guid userId, Guid voiceId, CancellationToken cancellationToken)
+    {
+        CompletedDownloads.Add((userId, voiceId));
+        return Task.FromResult(new DownloadItem(Guid.NewGuid(), voiceId, null, "Completed", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+    }
+
+    // Store
+    public Task<StoreProductResponse?> GetStoreProductAsync(Guid pageId, CancellationToken cancellationToken)
+    {
+        StoreProducts.Add(pageId);
+        return Task.FromResult<StoreProductResponse?>(new StoreProductResponse(pageId, "Test Product", true));
+    }
+
+    // Library
+    public Task<IReadOnlyList<FollowedPage>> GetFollowingAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken)
+    {
+        FollowingQueries.Add((userId, limit, offset));
+        var items = Enumerable.Range(0, Math.Min(limit, 3))
+            .Select(i => new FollowedPage(Guid.NewGuid(), DateTimeOffset.UtcNow))
+            .ToList();
+        return Task.FromResult<IReadOnlyList<FollowedPage>>(items);
     }
 }
 

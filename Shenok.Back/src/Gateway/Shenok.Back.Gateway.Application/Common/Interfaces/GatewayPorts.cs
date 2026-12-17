@@ -139,7 +139,45 @@ public interface IEngagementGateway
         bool completed,
         bool isSeek,
         CancellationToken cancellationToken);
+
+    // Favorites
+    Task<IReadOnlyList<FavoriteItem>> GetFavoritesAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken);
+    Task AddFavoriteAsync(Guid userId, Guid pageId, CancellationToken cancellationToken);
+    Task RemoveFavoriteAsync(Guid userId, Guid pageId, CancellationToken cancellationToken);
+
+    // Playlists
+    Task<IReadOnlyList<PlaylistSummary>> GetPlaylistsAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken);
+    Task<CreatePlaylistResponse> CreatePlaylistAsync(Guid userId, string name, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken);
+    Task<PlaylistDetail?> GetPlaylistAsync(Guid userId, Guid playlistId, CancellationToken cancellationToken);
+    Task UpdatePlaylistAsync(Guid userId, Guid playlistId, string name, CancellationToken cancellationToken);
+    Task ReplacePlaylistVoicesAsync(Guid userId, Guid playlistId, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken);
+    Task DeletePlaylistAsync(Guid userId, Guid playlistId, CancellationToken cancellationToken);
+
+    // Downloads
+    Task<IReadOnlyList<DownloadItem>> GetDownloadsAsync(Guid userId, string? status, int limit, int offset, CancellationToken cancellationToken);
+    Task<DownloadItem> RequestDownloadAsync(Guid userId, Guid voiceId, CancellationToken cancellationToken);
+    Task<DownloadItem> CompleteDownloadAsync(Guid userId, Guid voiceId, CancellationToken cancellationToken);
+
+    // Store
+    Task<StoreProductResponse?> GetStoreProductAsync(Guid pageId, CancellationToken cancellationToken);
+
+    // Library
+    Task<IReadOnlyList<FollowedPage>> GetFollowingAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken);
 }
+
+public sealed record FavoriteItem(Guid PageId, DateTimeOffset CreatedAt);
+
+public sealed record PlaylistSummary(Guid Id, string Name, int VoiceCount, DateTimeOffset UpdatedAt);
+
+public sealed record PlaylistDetail(Guid Id, string Name, IReadOnlyList<Guid> VoiceIds, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+public sealed record CreatePlaylistResponse(Guid PlaylistId);
+
+public sealed record DownloadItem(Guid Id, Guid VoiceId, string? Title, string Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
+
+public sealed record StoreProductResponse(Guid PageId, string Title, bool Available);
+
+public sealed record FollowedPage(Guid PageId, DateTimeOffset FollowedAt);
 
 /// <summary>
 /// Builds and checks the short-lived playlist and segment URLs.

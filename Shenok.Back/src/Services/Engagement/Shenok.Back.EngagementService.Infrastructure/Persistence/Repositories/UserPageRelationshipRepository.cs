@@ -14,6 +14,17 @@ public sealed class UserPageRelationshipRepository(EngagementDbContext db) : IUs
             .FirstOrDefaultAsync(relationship => relationship.UserId == userId && relationship.PageId == pageId, ct);
     }
 
+    public Task<List<UserPageRelationship>> GetFollowedByUserAsync(UserId userId, int limit = 20, int offset = 0, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+        return db.UserPageRelationships.AsNoTracking()
+            .Where(r => r.UserId == userId && r.IsFollowing)
+            .OrderByDescending(r => r.FollowedAt)
+            .Skip(offset)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+
     public Task AddAsync(UserPageRelationship relationship, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(relationship);

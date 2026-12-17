@@ -39,6 +39,10 @@ public static class DependencyInjection
         services.AddScoped<IListeningRecordRepository, ListeningRecordRepository>();
         services.AddScoped<IScanReceiptRepository, ScanReceiptRepository>();
         services.AddScoped<IPlaySessionRepository, PlaySessionRepository>();
+        services.AddScoped<IFavoriteRepository, FavoriteRepository>();
+        services.AddScoped<IPlaylistRepository, PlaylistRepository>();
+        services.AddScoped<IDownloadRepository, DownloadRepository>();
+        services.AddScoped<IStoreRepository, StoreRepository>();
 
         services.AddOptions<ContentCounterOptions>()
             .Bind(configuration.GetSection(ContentCounterOptions.SectionName))
