@@ -11,6 +11,7 @@ namespace Shenok.Back.EngagementService.Api.Controllers;
 
 [ApiController]
 [Route("favorites")]
+[InternalService]
 public sealed class FavoritesController(
     AddFavoriteUseCase addFavorite,
     ListFavoritesUseCase listFavorites,

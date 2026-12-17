@@ -7,6 +7,7 @@ namespace Shenok.Back.EngagementService.Api.Controllers;
 
 [ApiController]
 [Route("library")]
+[InternalService]
 public sealed class LibraryController(
     ListFollowingUseCase listFollowing,
     ICallerContextAccessor caller) : ControllerBase

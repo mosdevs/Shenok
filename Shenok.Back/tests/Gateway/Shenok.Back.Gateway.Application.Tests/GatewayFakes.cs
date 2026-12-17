@@ -68,7 +68,7 @@ internal sealed class FakeContent : IContentGateway
     {
         Segments.Add(relativePath);
         var bytes = new byte[] { 9, 8, 7 };
-        return Task.FromResult(new OpenedSegment(new MemoryStream(bytes, writable: false), bytes.Length));
+        return Task.FromResult(new OpenedSegment(new MemoryStream(bytes, writable: false), bytes.Length, "video/mp2t"));
     }
 
     public Task<ProxiedResponse> CreatePageAsync(

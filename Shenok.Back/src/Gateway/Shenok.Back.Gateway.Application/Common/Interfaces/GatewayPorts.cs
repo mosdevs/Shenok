@@ -37,7 +37,7 @@ public sealed record ProxiedResponse(int StatusCode, string? ContentType, byte[]
 /// <summary>
 /// One private media segment. The caller owns <see cref="Content"/> and must dispose it.
 /// </summary>
-public sealed record OpenedSegment(Stream Content, long Length);
+public sealed record OpenedSegment(Stream Content, long Length, string ContentType);
 
 public sealed record ScanUnlock(bool PromptFollow, int ResumePositionSeconds);
 

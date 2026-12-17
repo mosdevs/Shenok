@@ -1,3 +1,4 @@
+using FluentValidation;
 using Shenok.Back.Application.Abstractions;
 using Shenok.Back.EngagementService.Application.Common.Interfaces;
 using Shenok.Back.EngagementService.Domain.Aggregates.Playlists;
@@ -5,6 +6,15 @@ using Shenok.Back.EngagementService.Domain.Aggregates.UserPageRelationships;
 using Shenok.Back.EngagementService.Domain.Repositories;
 
 namespace Shenok.Back.EngagementService.Application.Playlists.UseCases.DeletePlaylist;
+
+public sealed class DeletePlaylistValidator : AbstractValidator<DeletePlaylistRequest>
+{
+    public DeletePlaylistValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.PlaylistId).NotEmpty();
+    }
+}
 
 public sealed class DeletePlaylistUseCase(IPlaylistRepository playlists, IUnitOfWork unitOfWork)
     : IUseCase<DeletePlaylistRequest, Unit>

@@ -15,6 +15,7 @@ namespace Shenok.Back.EngagementService.Api.Controllers;
 
 [ApiController]
 [Route("playlists")]
+[InternalService]
 public sealed class PlaylistsController(
     CreatePlaylistUseCase createPlaylist,
     ListPlaylistsUseCase listPlaylists,

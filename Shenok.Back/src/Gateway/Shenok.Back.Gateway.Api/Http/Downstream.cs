@@ -157,8 +157,9 @@ internal static class Downstream
             throw new UnavailableException($"{service} is unavailable.");
         }
 
+        var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        return new OpenedSegment(new OwnedStream(stream, response), length.Value);
+        return new OpenedSegment(new OwnedStream(stream, response), length.Value, contentType);
     }
 
     private static async Task<T> SendAsync<T>(

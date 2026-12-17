@@ -16,6 +16,7 @@ namespace Shenok.Back.EngagementService.Api.Controllers;
 
 [ApiController]
 [Route("downloads")]
+[InternalService]
 public sealed class DownloadsController(
     RequestDownloadUseCase requestDownload,
     ListDownloadsUseCase listDownloads,

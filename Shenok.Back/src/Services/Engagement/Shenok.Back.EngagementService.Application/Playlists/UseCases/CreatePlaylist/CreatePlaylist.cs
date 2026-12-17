@@ -1,3 +1,4 @@
+using FluentValidation;
 using Shenok.Back.Application.Abstractions;
 using Shenok.Back.EngagementService.Application.Common.Interfaces;
 using Shenok.Back.EngagementService.Domain.Aggregates.Playlists;
@@ -7,6 +8,16 @@ using Shenok.Back.EngagementService.Domain.Repositories;
 namespace Shenok.Back.EngagementService.Application.Playlists.UseCases.CreatePlaylist;
 
 public sealed record CreatePlaylistResponse(PlaylistId PlaylistId);
+
+public sealed class CreatePlaylistValidator : AbstractValidator<CreatePlaylistRequest>
+{
+    public CreatePlaylistValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.VoiceIds).NotNull();
+    }
+}
 
 public sealed class CreatePlaylistUseCase(IPlaylistRepository playlists, IUnitOfWork unitOfWork)
     : IUseCase<CreatePlaylistRequest, CreatePlaylistResponse>

@@ -1,3 +1,4 @@
+using FluentValidation;
 using Shenok.Back.Application.Abstractions;
 using Shenok.Back.EngagementService.Application.Common.Interfaces;
 using Shenok.Back.EngagementService.Domain.Aggregates.Playlists;
@@ -5,6 +6,16 @@ using Shenok.Back.EngagementService.Domain.Aggregates.UserPageRelationships;
 using Shenok.Back.EngagementService.Domain.Repositories;
 
 namespace Shenok.Back.EngagementService.Application.Playlists.UseCases.ReplacePlaylistVoices;
+
+public sealed class ReplacePlaylistVoicesValidator : AbstractValidator<ReplacePlaylistVoicesRequest>
+{
+    public ReplacePlaylistVoicesValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.PlaylistId).NotEmpty();
+        RuleFor(x => x.VoiceIds).NotNull();
+    }
+}
 
 public sealed class ReplacePlaylistVoicesUseCase(IPlaylistRepository playlists, IUnitOfWork unitOfWork)
     : IUseCase<ReplacePlaylistVoicesRequest, Unit>

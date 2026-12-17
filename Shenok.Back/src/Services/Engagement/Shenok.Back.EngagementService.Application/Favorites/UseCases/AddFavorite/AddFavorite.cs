@@ -1,3 +1,4 @@
+using FluentValidation;
 using Shenok.Back.Application.Abstractions;
 using Shenok.Back.Application.Abstractions.Exceptions;
 using Shenok.Back.EngagementService.Application.Common;
@@ -8,6 +9,15 @@ using Shenok.Back.EngagementService.Domain.Repositories;
 using Shenok.Back.SharedKernel;
 
 namespace Shenok.Back.EngagementService.Application.Favorites.UseCases.AddFavorite;
+
+public sealed class AddFavoriteValidator : AbstractValidator<AddFavoriteRequest>
+{
+    public AddFavoriteValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.PageId).NotEmpty();
+    }
+}
 
 public sealed class AddFavoriteUseCase(
     IFavoriteRepository favorites,

@@ -1,3 +1,4 @@
+using FluentValidation;
 using Shenok.Back.Application.Abstractions;
 using Shenok.Back.EngagementService.Application.Common.Interfaces;
 using Shenok.Back.EngagementService.Domain.Aggregates.Downloads;
@@ -7,6 +8,15 @@ using Shenok.Back.EngagementService.Domain.Repositories;
 namespace Shenok.Back.EngagementService.Application.Downloads.UseCases.RequestDownload;
 
 public sealed record DownloadItem(DownloadId Id, Guid VoiceId, string Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
+
+public sealed class RequestDownloadValidator : AbstractValidator<RequestDownloadRequest>
+{
+    public RequestDownloadValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.VoiceId).NotEmpty();
+    }
+}
 
 public sealed class RequestDownloadUseCase(IDownloadRepository downloads, IUnitOfWork unitOfWork)
     : IUseCase<RequestDownloadRequest, DownloadItem>
