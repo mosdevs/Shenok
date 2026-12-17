@@ -34,6 +34,9 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var database = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
     await database.Database.MigrateAsync();
+
+    if (app.Environment.IsDevelopment())
+        await IdentityTestUserSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 app.Run();

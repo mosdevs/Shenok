@@ -41,11 +41,34 @@ let refreshToken: string | null = null;
 let expiresAt: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
 
+const tokenStorage = {
+  async getItem(key: string): Promise<string | null> {
+    if (Platform.OS === 'web') {
+      return typeof globalThis.localStorage !== 'undefined' ? globalThis.localStorage.getItem(key) : null;
+    }
+    return SecureStore.getItemAsync(key);
+  },
+  async setItem(key: string, value: string): Promise<void> {
+    if (Platform.OS === 'web') {
+      if (typeof globalThis.localStorage !== 'undefined') globalThis.localStorage.setItem(key, value);
+      return;
+    }
+    await SecureStore.setItemAsync(key, value);
+  },
+  async deleteItem(key: string): Promise<void> {
+    if (Platform.OS === 'web') {
+      if (typeof globalThis.localStorage !== 'undefined') globalThis.localStorage.removeItem(key);
+      return;
+    }
+    await SecureStore.deleteItemAsync(key);
+  },
+};
+
 export async function loadStoredSession(): Promise<AuthTokens | null> {
   const [access, refresh, expiry] = await Promise.all([
-    SecureStore.getItemAsync(ACCESS_KEY),
-    SecureStore.getItemAsync(REFRESH_KEY),
-    SecureStore.getItemAsync(EXPIRES_KEY),
+    tokenStorage.getItem(ACCESS_KEY),
+    tokenStorage.getItem(REFRESH_KEY),
+    tokenStorage.getItem(EXPIRES_KEY),
   ]);
   accessToken = access;
   refreshToken = refresh;
@@ -60,9 +83,9 @@ export async function saveSession(tokens: AuthTokens): Promise<void> {
   refreshToken = tokens.refreshToken;
   expiresAt = tokens.accessTokenExpiresAt;
   await Promise.all([
-    SecureStore.setItemAsync(ACCESS_KEY, tokens.accessToken),
-    SecureStore.setItemAsync(REFRESH_KEY, tokens.refreshToken),
-    SecureStore.setItemAsync(EXPIRES_KEY, tokens.accessTokenExpiresAt),
+    tokenStorage.setItem(ACCESS_KEY, tokens.accessToken),
+    tokenStorage.setItem(REFRESH_KEY, tokens.refreshToken),
+    tokenStorage.setItem(EXPIRES_KEY, tokens.accessTokenExpiresAt),
   ]);
 }
 
@@ -71,9 +94,9 @@ export async function clearSession(): Promise<void> {
   refreshToken = null;
   expiresAt = null;
   await Promise.all([
-    SecureStore.deleteItemAsync(ACCESS_KEY),
-    SecureStore.deleteItemAsync(REFRESH_KEY),
-    SecureStore.deleteItemAsync(EXPIRES_KEY),
+    tokenStorage.deleteItem(ACCESS_KEY),
+    tokenStorage.deleteItem(REFRESH_KEY),
+    tokenStorage.deleteItem(EXPIRES_KEY),
   ]);
 }
 

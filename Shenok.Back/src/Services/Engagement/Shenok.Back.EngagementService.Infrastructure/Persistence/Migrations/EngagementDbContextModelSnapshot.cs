@@ -22,6 +22,68 @@ namespace Shenok.Back.EngagementService.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.Downloads.Download", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("VoiceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id")
+                        .HasName("pk_downloads");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_downloads_user");
+
+                    b.HasIndex("UserId", "VoiceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_downloads_user_voice");
+
+                    b.ToTable("downloads", (string)null);
+                });
+
+            modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.Favorites.Favorite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id")
+                        .HasName("pk_favorites");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_favorites_user");
+
+                    b.HasIndex("UserId", "PageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_favorites_user_page");
+
+                    b.ToTable("favorites", (string)null);
+                });
+
             modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.ListeningRecords.ListeningRecord", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -90,6 +152,38 @@ namespace Shenok.Back.EngagementService.Infrastructure.Persistence.Migrations
                     b.ToTable("play_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.Playlists.Playlist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VoiceIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_playlists");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_playlists_user");
+
+                    b.ToTable("playlists", (string)null);
+                });
+
             modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.ScanReceipts.ScanReceipt", b =>
                 {
                     b.Property<string>("Id")
@@ -140,6 +234,32 @@ namespace Shenok.Back.EngagementService.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_scan_receipts_resume_position_non_negative", "resume_position >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.Store.StoreProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Available")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_products");
+
+                    b.HasIndex("PageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_store_products_page");
+
+                    b.ToTable("store_products", (string)null);
                 });
 
             modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.UserPageRelationships.UserPageRelationship", b =>
@@ -237,7 +357,7 @@ namespace Shenok.Back.EngagementService.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_content_counter_commands_kind", "command_kind IN ('Subscriber', 'Play')");
 
-                            t.HasCheckConstraint("ck_content_counter_commands_shape", "(command_kind = 'Subscriber' AND user_id IS NOT NULL AND page_id IS NOT NULL AND voice_id IS NULL AND play_session_id IS NULL AND delta IN (1, -1))\nOR (command_kind = 'Play' AND user_id IS NULL AND page_id IS NULL AND voice_id IS NOT NULL AND play_session_id IS NOT NULL AND delta = 1)");
+                            t.HasCheckConstraint("ck_content_counter_commands_shape", "(command_kind = 'Subscriber' AND user_id IS NOT NULL AND page_id IS NOT NULL AND voice_id IS NULL AND play_session_id IS NULL AND delta IN (1, -1))\r\nOR (command_kind = 'Play' AND user_id IS NULL AND page_id IS NULL AND voice_id IS NOT NULL AND play_session_id IS NOT NULL AND delta = 1)");
                         });
                 });
 #pragma warning restore 612, 618

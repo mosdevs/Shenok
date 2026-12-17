@@ -29,6 +29,17 @@ internal static class GatewayHost
         GatewayAuthentication.Add(services, settings);
         // After AddAuthorization so this handler is the one the middleware resolves.
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
+        services.AddCors(options =>
+        {
+            options.AddPolicy("ExpoWebDev", policy =>
+            {
+                policy.SetIsOriginAllowed(origin =>
+                        Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                        && uri.Host is "localhost" or "127.0.0.1")
+                    .AllowAnyHeader()
+                    .AllowAnyMethod();
+            });
+        });
         DownstreamClients.Add(services, settings);
     }
 
@@ -36,6 +47,8 @@ internal static class GatewayHost
     {
         ArgumentNullException.ThrowIfNull(app);
         app.UseShenokApi();
+        if (app.Environment.IsDevelopment())
+            app.UseCors("ExpoWebDev");
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();
