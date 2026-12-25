@@ -256,6 +256,22 @@ public sealed class EngagementMemory : IUnitOfWork
         }
     }
 
+    public IReadOnlyList<ListeningRecord> ListByUser(UserId userId)
+    {
+        lock (_gate)
+        {
+            return _listening.Values.Where(record => record.UserId == userId).ToArray();
+        }
+    }
+
+    public int CountSessionsByUser(UserId userId)
+    {
+        lock (_gate)
+        {
+            return _sessions.Values.Count(session => session.UserId == userId && session.Counted);
+        }
+    }
+
     private void Stage(Func<bool>? conflicts, EngagementInsertTarget? target, Action commit)
     {
         lock (_gate)
@@ -349,6 +365,12 @@ public sealed class MemoryListening(EngagementMemory memory) : IListeningRecordR
         memory.Update(listeningRecord);
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<ListeningRecord>> ListByUserAsync(UserId userId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(memory.ListByUser(userId));
+    }
 }
 
 public sealed class MemorySessions(EngagementMemory memory) : IPlaySessionRepository
@@ -371,6 +393,12 @@ public sealed class MemorySessions(EngagementMemory memory) : IPlaySessionReposi
         ct.ThrowIfCancellationRequested();
         memory.Update(session);
         return Task.CompletedTask;
+    }
+
+    public Task<int> CountByUserAsync(UserId userId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(memory.CountSessionsByUser(userId));
     }
 }
 

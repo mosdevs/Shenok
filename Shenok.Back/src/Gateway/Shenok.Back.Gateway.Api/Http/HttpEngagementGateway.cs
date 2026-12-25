@@ -75,12 +75,12 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
     // Favorites
     public async Task<IReadOnlyList<FavoriteItem>> GetFavoritesAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken)
     {
-        var response = await Downstream.GetAsync<FavoritesPayload>(
+        var items = await Downstream.GetAsync<List<FavoriteItemPayload>>(
             Client(),
             $"favorites?limit={limit}&offset={offset}",
             "Engagement",
             cancellationToken);
-        return response.Items.Select(i => new FavoriteItem(i.PageId, i.CreatedAt)).ToList();
+        return items.Select(i => new FavoriteItem(i.PageId, i.CreatedAt)).ToList();
     }
 
     public Task AddFavoriteAsync(Guid userId, Guid pageId, CancellationToken cancellationToken) =>
@@ -92,12 +92,12 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
     // Playlists
     public async Task<IReadOnlyList<PlaylistSummary>> GetPlaylistsAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken)
     {
-        var response = await Downstream.GetAsync<PlaylistsPayload>(
+        var items = await Downstream.GetAsync<List<PlaylistSummaryPayload>>(
             Client(),
             $"playlists?limit={limit}&offset={offset}",
             "Engagement",
             cancellationToken);
-        return response.Items.Select(i => new PlaylistSummary(i.Id, i.Name, i.VoiceCount, i.UpdatedAt)).ToList();
+        return items.Select(i => new PlaylistSummary(i.Id, i.Name, i.VoiceCount, i.UpdatedAt)).ToList();
     }
 
     public async Task<CreatePlaylistResponse> CreatePlaylistAsync(Guid userId, string name, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken)
@@ -137,12 +137,12 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
         if (!string.IsNullOrEmpty(status))
             query += $"&status={Uri.EscapeDataString(status)}";
 
-        var response = await Downstream.GetAsync<DownloadsPayload>(
+        var items = await Downstream.GetAsync<List<DownloadPayload>>(
             Client(),
             $"downloads?{query}",
             "Engagement",
             cancellationToken);
-        return response.Items.Select(i => new DownloadItem(i.Id, i.VoiceId, i.Title, i.Status, i.RequestedAt, i.CompletedAt)).ToList();
+        return items.Select(i => new DownloadItem(i.Id, i.VoiceId, i.Title, i.Status, i.RequestedAt, i.CompletedAt)).ToList();
     }
 
     public async Task<DownloadItem> RequestDownloadAsync(Guid userId, Guid voiceId, CancellationToken cancellationToken)
@@ -181,13 +181,41 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
     // Library
     public async Task<IReadOnlyList<FollowedPage>> GetFollowingAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken)
     {
-        var response = await Downstream.GetAsync<FollowingPayload>(
+        var items = await Downstream.GetAsync<List<FollowedPagePayload>>(
             Client(),
             $"library/following?limit={limit}&offset={offset}",
             "Engagement",
             cancellationToken);
-        return response.Items.Select(i => new FollowedPage(i.PageId, i.FollowedAt)).ToList();
+        return items.Select(i => new FollowedPage(i.PageId, i.FollowedAt)).ToList();
     }
+
+    // Profile
+    public async Task<UserListeningStats> GetListeningStatsAsync(
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        await Downstream.GetAsync<UserListeningStats>(
+            Client(),
+            $"internal/users/{userId:D}/listening-stats",
+            "Engagement",
+            cancellationToken);
+
+    public async Task<IReadOnlyList<UserBadge>> GetBadgesAsync(
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        await Downstream.GetAsync<List<UserBadge>>(
+            Client(),
+            $"internal/users/{userId:D}/badges",
+            "Engagement",
+            cancellationToken);
+
+    public async Task<WeeklyListeningGoal> GetWeeklyListeningGoalAsync(
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        await Downstream.GetAsync<WeeklyListeningGoal>(
+            Client(),
+            $"internal/users/{userId:D}/weekly-goal",
+            "Engagement",
+            cancellationToken);
 
     private HttpClient Client() => factory.CreateClient(GatewayClients.Engagement);
 
@@ -213,8 +241,6 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
     // Favorites
     private sealed record AddFavoriteBody(Guid PageId);
 
-    private sealed record FavoritesPayload(IReadOnlyList<FavoriteItemPayload> Items);
-
     private sealed record FavoriteItemPayload(Guid PageId, DateTimeOffset CreatedAt);
 
     // Playlists
@@ -223,8 +249,6 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
     private sealed record RenamePlaylistBody(string Name);
 
     private sealed record ReplacePlaylistVoicesBody(IReadOnlyList<Guid> VoiceIds);
-
-    private sealed record PlaylistsPayload(IReadOnlyList<PlaylistSummaryPayload> Items);
 
     private sealed record PlaylistSummaryPayload(Guid Id, string Name, int VoiceCount, DateTimeOffset UpdatedAt);
 
@@ -243,7 +267,5 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
     private sealed record StoreProductPayload(Guid PageId, string Title, bool Available);
 
     // Library
-    private sealed record FollowingPayload(IReadOnlyList<FollowedPagePayload> Items);
-
     private sealed record FollowedPagePayload(Guid PageId, DateTimeOffset FollowedAt);
 }

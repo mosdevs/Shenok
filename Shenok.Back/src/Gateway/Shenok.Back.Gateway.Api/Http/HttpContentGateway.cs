@@ -43,6 +43,33 @@ internal sealed class HttpContentGateway(IHttpClientFactory factory) : IContentG
         return voice;
     }
 
+    public async Task<IReadOnlyList<PageCard>> SearchPagesAsync(
+        string? query,
+        string? sort,
+        int? publicationYear,
+        int limit,
+        int offset,
+        CancellationToken cancellationToken)
+    {
+        var cards = await Downstream.GetAsync<List<PageCard>>(
+            Client(),
+            $"internal/pages/search{toQuery(query, sort, publicationYear, limit, offset)}",
+            "Content",
+            cancellationToken);
+        return cards ?? [];
+    }
+
+    private static string toQuery(string? query, string? sort, int? publicationYear, int limit, int offset)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(query)) parts.Add($"query={Uri.EscapeDataString(query)}");
+        if (!string.IsNullOrWhiteSpace(sort)) parts.Add($"sort={Uri.EscapeDataString(sort)}");
+        if (publicationYear.HasValue) parts.Add($"publicationYear={publicationYear.Value}");
+        parts.Add($"limit={limit}");
+        parts.Add($"offset={offset}");
+        return parts.Count > 0 ? "?" + string.Join("&", parts) : string.Empty;
+    }
+
     public async Task<IssuedPlaylist> IssuePlaylistAsync(
         Guid voiceId,
         Guid? waveformId,

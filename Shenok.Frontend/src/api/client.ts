@@ -244,6 +244,16 @@ export const api = {
   completeDownload: (voiceId: string) => request<DownloadItem>(`/downloads/${voiceId}/complete`, { method: 'POST' }),
 };
 
+export function messageFor(error: unknown): string {
+  if (error instanceof ApiError) {
+    const fieldMessages = error.problem.errors ? Object.values(error.problem.errors).flat().join(' · ') : '';
+    return fieldMessages || error.message || 'درخواست انجام نشد.';
+  }
+  return error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد.';
+}
+
 export function expiryIsNear(): boolean {
   return !expiresAt || Date.parse(expiresAt) < Date.now() + 60_000;
 }
+
+export function makeClientId(): string { return `sn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; }

@@ -1,3 +1,4 @@
+using Shenok.Back.ContentService.Application.Common;
 using Shenok.Back.ContentService.Application.Common.Interfaces;
 using Shenok.Back.ContentService.Domain.Aggregates.Pages;
 using Shenok.Back.ContentService.Domain.Aggregates.Voices;
@@ -84,6 +85,15 @@ internal sealed class MemoryPageCatalogReader(MemoryVoices voices, MemoryCounter
 
         return new PageCatalog(ledger.SubscriberCountOf(pageId.Value), rows);
     }
+
+    public Task<IReadOnlyList<PageCard>> SearchPagesAsync(
+        string? query,
+        string? sort,
+        int? publicationYear,
+        int limit,
+        int offset,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PageCard>>([]);
 }
 
 public sealed class MemoryMappings : IWaveformMappingRepository

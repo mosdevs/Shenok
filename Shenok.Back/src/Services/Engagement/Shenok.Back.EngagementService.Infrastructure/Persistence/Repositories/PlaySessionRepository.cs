@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Shenok.Back.EngagementService.Domain.Aggregates.PlaySessions;
+using Shenok.Back.EngagementService.Domain.Aggregates.UserPageRelationships;
 using Shenok.Back.EngagementService.Domain.Repositories;
 
 namespace Shenok.Back.EngagementService.Infrastructure.Persistence.Repositories;
@@ -11,6 +12,12 @@ public sealed class PlaySessionRepository(EngagementDbContext db) : IPlaySession
         ArgumentNullException.ThrowIfNull(playSessionId);
         return db.PlaySessions.AsTracking()
             .FirstOrDefaultAsync(session => session.Id == playSessionId, ct);
+    }
+
+    public Task<int> CountByUserAsync(UserId userId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+        return db.PlaySessions.CountAsync(session => session.UserId == userId && session.Counted, ct);
     }
 
     public Task AddAsync(PlaySession session, CancellationToken ct = default)

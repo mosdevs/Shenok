@@ -31,6 +31,16 @@ public sealed class ListeningRecordRepository(EngagementDbContext db) : IListeni
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<ListeningRecord>> ListByUserAsync(
+        UserId userId,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+        return await db.ListeningRecords.AsNoTracking()
+            .Where(record => record.UserId == userId)
+            .ToListAsync(ct);
+    }
+
     public Task AddAsync(ListeningRecord listeningRecord, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(listeningRecord);

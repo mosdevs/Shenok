@@ -12,7 +12,6 @@ namespace Shenok.Back.RecognitionService.Api.Controllers;
 public sealed class DecodeController(DecodeWaveformUseCase decode) : ControllerBase
 {
     [HttpPost]
-    [RequestSizeLimit(DecodeWaveformValidator.MaxImageBytes)]
     public Task<DecodeWaveformResponse> Decode(
         [ModelBinder(typeof(RawWaveformImageBinder))] DecodeWaveformRequest request,
         CancellationToken cancellationToken)

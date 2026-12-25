@@ -38,10 +38,10 @@ internal static class LayoutV1Card
                 var moduleX = (x + 0.5) / pixelsPerModule;
                 byte color;
 
-                if (drawDecorativeAudio && IsDecoration(moduleX, moduleY))
-                    color = LayoutV1Geometry.Decorative;
-                else if (LayoutV1Geometry.ContainsInk(moduleX, moduleY, levelBytes))
+                if (LayoutV1Geometry.ContainsInk(moduleX, moduleY, levelBytes))
                     color = LayoutV1Geometry.Ink;
+                else if (drawDecorativeAudio && IsDecoration(moduleX, moduleY))
+                    color = LayoutV1Geometry.Decorative;
                 else
                     color = LayoutV1Geometry.Background;
 

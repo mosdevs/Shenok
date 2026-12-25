@@ -28,6 +28,29 @@ public sealed record CatalogVoiceDetail(
 
 public sealed record IssuedPlaylist(string Playlist, long ExpiresUnixSeconds);
 
+public sealed record PageCard(Guid Id, string Title, string? Cover, long SubscriberCount);
+
+public sealed record UserListeningStats(
+    int TotalPlays,
+    int TotalListeningSeconds,
+    int CompletedVoices,
+    DateTimeOffset? LastPlayedAt);
+
+public sealed record UserBadge(
+    string BadgeId,
+    string Name,
+    string Description,
+    bool IsEarned,
+    int Progress,
+    int Target,
+    DateTimeOffset? EarnedAt);
+
+public sealed record WeeklyListeningGoal(
+    DateOnly WeekStart,
+    int TargetSeconds,
+    int ListenedSeconds,
+    bool IsMet);
+
 /// <summary>
 /// A downstream HTTP result copied through the Gateway. The body is the raw payload.
 /// <see cref="Location"/> is a relative path, never an internal host.
@@ -63,6 +86,14 @@ public interface IContentGateway
     Task<CatalogVoiceDetail> GetVoiceAsync(Guid voiceId, CancellationToken cancellationToken);
 
     Task<IssuedPlaylist> IssuePlaylistAsync(Guid voiceId, Guid? waveformId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<PageCard>> SearchPagesAsync(
+        string? query,
+        string? sort,
+        int? publicationYear,
+        int limit,
+        int offset,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Opens one private segment after the Gateway has checked the signature.
@@ -163,6 +194,13 @@ public interface IEngagementGateway
 
     // Library
     Task<IReadOnlyList<FollowedPage>> GetFollowingAsync(Guid userId, int limit, int offset, CancellationToken cancellationToken);
+
+    // Profile
+    Task<UserListeningStats> GetListeningStatsAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<UserBadge>> GetBadgesAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<WeeklyListeningGoal> GetWeeklyListeningGoalAsync(Guid userId, CancellationToken cancellationToken);
 }
 
 public sealed record FavoriteItem(Guid PageId, DateTimeOffset CreatedAt);

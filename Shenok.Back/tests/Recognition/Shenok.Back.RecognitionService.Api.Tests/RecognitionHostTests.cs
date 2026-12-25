@@ -124,11 +124,11 @@ public sealed class RecognitionHostTests
             Assert.DoesNotContain(assembly.GetReferencedAssemblies(), IsNativeOrActorDependency);
         }
 
-        Assert.Contains(infrastructure.GetReferencedAssemblies(), name => name.Name == "SixLabors.ImageSharp");
+        Assert.Contains(infrastructure.GetReferencedAssemblies(), name => name.Name == "SkiaSharp");
         Assert.Contains(infrastructure.GetReferencedAssemblies(), name => name.Name == "RabbitMQ.Client");
-        Assert.DoesNotContain(domain.GetReferencedAssemblies(), name => name.Name is "SixLabors.ImageSharp" or "RabbitMQ.Client");
-        Assert.DoesNotContain(application.GetReferencedAssemblies(), name => name.Name is "SixLabors.ImageSharp" or "RabbitMQ.Client");
-        Assert.DoesNotContain(api.GetReferencedAssemblies(), name => name.Name is "SixLabors.ImageSharp" or "RabbitMQ.Client");
+        Assert.DoesNotContain(domain.GetReferencedAssemblies(), name => name.Name is "SkiaSharp" or "RabbitMQ.Client");
+        Assert.DoesNotContain(application.GetReferencedAssemblies(), name => name.Name is "SkiaSharp" or "RabbitMQ.Client");
+        Assert.DoesNotContain(api.GetReferencedAssemblies(), name => name.Name is "SkiaSharp" or "RabbitMQ.Client");
     }
 
     // The consumer is the production type, aimed at a closed broker port.

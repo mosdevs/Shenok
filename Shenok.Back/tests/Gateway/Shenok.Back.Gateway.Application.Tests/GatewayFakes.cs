@@ -20,6 +20,9 @@ internal sealed class FakeContent : IContentGateway
 
     public CatalogVoiceDetail? Voice { get; set; }
 
+    public List<PageCard> SearchResults { get; } = [];
+    public List<(string? Query, string? Sort, int? Year, int Limit, int Offset)> SearchQueries { get; } = [];
+
     public IssuedPlaylist Playlist { get; set; } = new("#EXTM3U\n", 1_700_000_000);
 
     public Exception? PlaylistFailure { get; set; }
@@ -52,6 +55,18 @@ internal sealed class FakeContent : IContentGateway
             throw new NotFoundException("Voice was not found.");
 
         return Task.FromResult(Voice);
+    }
+
+    public Task<IReadOnlyList<PageCard>> SearchPagesAsync(
+        string? query,
+        string? sort,
+        int? publicationYear,
+        int limit,
+        int offset,
+        CancellationToken cancellationToken)
+    {
+        SearchQueries.Add((query, sort, publicationYear, limit, offset));
+        return Task.FromResult<IReadOnlyList<PageCard>>(SearchResults);
     }
 
     public Task<IssuedPlaylist> IssuePlaylistAsync(Guid voiceId, Guid? waveformId, CancellationToken cancellationToken)
@@ -172,6 +187,15 @@ internal sealed class FakeEngagement : IEngagementGateway
 
     // Library
     public List<(Guid UserId, int Limit, int Offset)> FollowingQueries { get; } = [];
+
+    // Profile
+    public List<Guid> StatsQueries { get; } = [];
+    public List<Guid> BadgesQueries { get; } = [];
+    public List<Guid> WeeklyGoalQueries { get; } = [];
+
+    public UserListeningStats? StatsResult;
+    public List<UserBadge> BadgesResult { get; } = [];
+    public WeeklyListeningGoal WeeklyGoalResult { get; set; } = new(DateOnly.FromDateTime(DateTime.UtcNow.Date), 18000, 0, false);
 
     public Task<ScanUnlock> RegisterScanAsync(
         string scanId,
@@ -330,6 +354,25 @@ internal sealed class FakeEngagement : IEngagementGateway
             .Select(i => new FollowedPage(Guid.NewGuid(), DateTimeOffset.UtcNow))
             .ToList();
         return Task.FromResult<IReadOnlyList<FollowedPage>>(items);
+    }
+
+    // Profile
+    public Task<UserListeningStats> GetListeningStatsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        StatsQueries.Add(userId);
+        return Task.FromResult(StatsResult ?? new UserListeningStats(0, 0, 0, null));
+    }
+
+    public Task<IReadOnlyList<UserBadge>> GetBadgesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        BadgesQueries.Add(userId);
+        return Task.FromResult<IReadOnlyList<UserBadge>>(BadgesResult);
+    }
+
+    public Task<WeeklyListeningGoal> GetWeeklyListeningGoalAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        WeeklyGoalQueries.Add(userId);
+        return Task.FromResult(WeeklyGoalResult);
     }
 }
 

@@ -16,6 +16,13 @@ public interface IListeningRecordRepository
         IReadOnlyCollection<VoiceId> voiceIds,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Loads every playback record for <paramref name="userId"/>. Used for profile statistics.
+    /// </summary>
+    Task<IReadOnlyList<ListeningRecord>> ListByUserAsync(
+        UserId userId,
+        CancellationToken ct = default);
+
     Task AddAsync(ListeningRecord listeningRecord, CancellationToken ct = default);
     Task UpdateAsync(ListeningRecord listeningRecord, CancellationToken ct = default);
 }

@@ -24,3 +24,5 @@ public sealed record VoiceResponse(
     string Title,
     double? DurationSeconds,
     string PackagingStatus);
+
+public sealed record PageCard(Guid Id, string Title, string? Cover, long SubscriberCount);

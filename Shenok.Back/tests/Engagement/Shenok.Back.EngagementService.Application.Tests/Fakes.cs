@@ -206,6 +206,12 @@ internal sealed class FakeListening(EngagementMemory memory) : IListeningRecordR
         memory.Stage(() => memory.Seed(listeningRecord));
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<ListeningRecord>> ListByUserAsync(UserId userId, CancellationToken ct = default)
+    {
+        var items = memory.ListeningRecords.Where(record => record.UserId == userId).ToArray();
+        return Task.FromResult<IReadOnlyList<ListeningRecord>>(items);
+    }
 }
 
 internal sealed class FakeSessions(EngagementMemory memory) : IPlaySessionRepository
@@ -224,4 +230,7 @@ internal sealed class FakeSessions(EngagementMemory memory) : IPlaySessionReposi
         memory.Stage(() => memory.Seed(session));
         return Task.CompletedTask;
     }
+
+    public Task<int> CountByUserAsync(UserId userId, CancellationToken ct = default) =>
+        Task.FromResult(memory.Sessions.Count(session => session.UserId == userId && session.Counted));
 }

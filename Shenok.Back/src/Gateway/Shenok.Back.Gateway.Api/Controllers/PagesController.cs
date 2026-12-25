@@ -16,6 +16,19 @@ public sealed class PagesController(
     UnfollowPageUseCase unfollowPage,
     IContentGateway content) : ControllerBase
 {
+    [HttpGet("/pages")]
+    public async Task<IActionResult> Search(
+        [FromQuery] string? query,
+        [FromQuery] string? sort,
+        [FromQuery] int? publicationYear,
+        [FromQuery] int limit = 20,
+        [FromQuery] int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        var cards = await content.SearchPagesAsync(query, sort, publicationYear, limit, offset, cancellationToken);
+        return Ok(cards);
+    }
+
     [HttpGet("/pages/{pageId:guid}")]
     public Task<IActionResult> Get(Guid pageId, CancellationToken cancellationToken) =>
         GatewayHttp.OkAsync(

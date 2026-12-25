@@ -113,9 +113,9 @@ public sealed class LayoutV1DecodeTests
         var height = originY + (LayoutV1Geometry.CardHeight * Scale) + 64;
         var levelBytes = levels.ToArray();
 
-        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Gray8, SKAlphaType.Opaque));
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
-        canvas.Clear(new SKColor(LayoutV1Geometry.Background));
+        canvas.Clear(new SKColor(LayoutV1Geometry.Background, LayoutV1Geometry.Background, LayoutV1Geometry.Background, 255));
 
         using var paint = new SKPaint { IsAntialias = false };
 
@@ -131,7 +131,7 @@ public sealed class LayoutV1DecodeTests
                 var moduleX = ((x + 0.5) - originX) / (Scale * factor);
                 if (LayoutV1Geometry.ContainsInk(moduleX, moduleY, levelBytes))
                 {
-                    paint.Color = new SKColor(LayoutV1Geometry.Ink);
+                    paint.Color = new SKColor(LayoutV1Geometry.Ink, LayoutV1Geometry.Ink, LayoutV1Geometry.Ink, 255);
                     canvas.DrawPoint(x, y, paint);
                 }
             }
@@ -169,7 +169,8 @@ public sealed class LayoutV1DecodeTests
         for (var y = laneTop; y < bottom; y++)
         {
             var ink = level is not null && y >= inkTop;
-            paint.Color = new SKColor(ink ? LayoutV1Geometry.Ink : LayoutV1Geometry.Background);
+            var gray = ink ? LayoutV1Geometry.Ink : LayoutV1Geometry.Background;
+            paint.Color = new SKColor(gray, gray, gray, 255);
             for (var x = left; x < left + width; x++)
                 canvas.DrawPoint(x, y, paint);
         }

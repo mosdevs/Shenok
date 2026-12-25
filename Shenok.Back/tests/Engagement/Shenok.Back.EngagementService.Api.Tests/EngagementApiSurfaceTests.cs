@@ -29,6 +29,9 @@ using Shenok.Back.EngagementService.Application.Downloads.UseCases.CompleteDownl
 using Shenok.Back.EngagementService.Application.Downloads.UseCases.ListDownloads;
 using Shenok.Back.EngagementService.Application.Downloads.UseCases.RequestDownload;
 using Shenok.Back.EngagementService.Application.Library.UseCases.ListFollowing;
+using Shenok.Back.EngagementService.Application.Profile.UseCases.GetUserBadges;
+using Shenok.Back.EngagementService.Application.Profile.UseCases.GetUserListeningStats;
+using Shenok.Back.EngagementService.Application.Profile.UseCases.GetWeeklyListeningGoal;
 using Shenok.Back.EngagementService.Domain.Repositories;
 using Shenok.Back.EngagementService.Application.Common;
 
@@ -58,7 +61,11 @@ public sealed class EngagementApiSurfaceTests
         "POST /downloads",
         "POST /downloads/{voiceId:guid}/complete",
         "GET /store/products/{pageId:guid}",
-        "GET /library/following"
+        "GET /library/following",
+        // User profile
+        "GET /internal/users/{userId:guid}/badges",
+        "GET /internal/users/{userId:guid}/listening-stats",
+        "GET /internal/users/{userId:guid}/weekly-goal"
     ];
 
     [Fact]
@@ -164,6 +171,9 @@ public sealed class EngagementApiSurfaceTests
         Assert.NotNull(provider.GetService<IValidator<CompleteDownloadRequest>>());
         Assert.NotNull(provider.GetService<IValidator<GetProductRequest>>());
         Assert.NotNull(provider.GetService<IValidator<ListFollowingRequest>>());
+        Assert.NotNull(provider.GetService<IValidator<GetUserListeningStatsRequest>>());
+        Assert.NotNull(provider.GetService<IValidator<GetUserBadgesRequest>>());
+        Assert.NotNull(provider.GetService<IValidator<GetWeeklyListeningGoalRequest>>());
     }
 
     private sealed class FakeContentCounters : IContentCounters

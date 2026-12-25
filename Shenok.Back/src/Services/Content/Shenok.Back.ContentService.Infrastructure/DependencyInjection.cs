@@ -1,3 +1,5 @@
+using Azure.Core;
+using Azure.Core.Pipeline;
 using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
 using Shenok.Back.ContentService.Application.Common.Interfaces;
@@ -50,7 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IWaveformMappingRepository, WaveformMappingRepository>();
         services.AddScoped<IWaveformCodeAllocator, PostgresWaveformCodeAllocator>();
 
-        services.AddSingleton(new BlobServiceClient(blobConnectionString));
+        services.AddSingleton(new BlobServiceClient(blobConnectionString, CreateBlobClientOptions()));
         services.AddSingleton<AzureBlobStorage>();
         services.AddSingleton<IBlobStorage>(provider => provider.GetRequiredService<AzureBlobStorage>());
         services.AddSingleton<IAudioPackager, FfmpegAudioPackager>();
@@ -91,5 +93,36 @@ public static class DependencyInjection
     private static bool IsMessagingEnabled(IConfiguration configuration)
     {
         return configuration.GetValue($"{MessagingOptions.SectionName}:Enabled", false);
+    }
+
+    private static BlobClientOptions CreateBlobClientOptions()
+    {
+        // Azurite (local dev storage) does not recognize the SDK's default
+        // service version (2026-10-06), which makes every blob upload fail.
+        // Pin an older service version azurite accepts through a pipeline
+        // policy that overrides the x-ms-version header on every request.
+        var options = new BlobClientOptions();
+        options.AddPolicy(new PinnedStorageApiVersionPolicy("2024-11-04"), HttpPipelinePosition.PerCall);
+        return options;
+    }
+
+    private sealed class PinnedStorageApiVersionPolicy : HttpPipelinePolicy
+    {
+        private readonly string _apiVersion;
+
+        public PinnedStorageApiVersionPolicy(string apiVersion) => _apiVersion = apiVersion;
+
+        public override ValueTask ProcessAsync(HttpMessage message, ReadOnlyMemory<HttpPipelinePolicy> pipeline)
+        {
+            message.Request.Headers.SetValue("x-ms-version", _apiVersion);
+            ProcessNext(message, pipeline);
+            return default;
+        }
+
+        public override void Process(HttpMessage message, ReadOnlyMemory<HttpPipelinePolicy> pipeline)
+        {
+            message.Request.Headers.SetValue("x-ms-version", _apiVersion);
+            ProcessNext(message, pipeline);
+        }
     }
 }

@@ -1,14 +1,26 @@
+using Shenok.Back.ContentService.Application.Common;
 using Shenok.Back.ContentService.Domain.Aggregates.Pages;
 
 namespace Shenok.Back.ContentService.Application.Common.Interfaces;
 
 /// <summary>
-/// One read of a page's subscriber count and the play count of each voice stored on that page.
-/// A missing counter is zero. This read does not change either counter.
+/// Read-only catalog queries for pages. A missing counter is zero and these reads do not change counters.
 /// </summary>
 public interface IPageCatalogReader
 {
     Task<PageCatalog> ReadAsync(PageId pageId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Searches published pages by keyword (title / description), optionally filtered by publication
+    /// year and sorted by newest / popular / most-listened. Returns page cards for the catalog UI.
+    /// </summary>
+    Task<IReadOnlyList<PageCard>> SearchPagesAsync(
+        string? query,
+        string? sort,
+        int? publicationYear,
+        int limit,
+        int offset,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record CatalogVoice(

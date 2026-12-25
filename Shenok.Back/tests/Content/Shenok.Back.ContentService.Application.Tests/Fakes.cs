@@ -98,10 +98,17 @@ internal sealed class FakeCatalog(FakeVoices voices) : IPageCatalogReader
 {
     private readonly Dictionary<Guid, long> _subscribers = [];
     private readonly Dictionary<Guid, long> _plays = [];
+    private readonly List<PageCard> _searchResults = [];
 
     public void SetSubscriberCount(Guid pageId, long count) => _subscribers[pageId] = count;
 
     public void SetPlayCount(Guid voiceId, long count) => _plays[voiceId] = count;
+
+    public void SetSearchResults(params PageCard[] results)
+    {
+        _searchResults.Clear();
+        _searchResults.AddRange(results);
+    }
 
     public async Task<PageCatalog> ReadAsync(PageId pageId, CancellationToken cancellationToken = default)
     {
@@ -120,6 +127,15 @@ internal sealed class FakeCatalog(FakeVoices voices) : IPageCatalogReader
 
         return new PageCatalog(_subscribers.GetValueOrDefault(pageId.Value), rows);
     }
+
+    public Task<IReadOnlyList<PageCard>> SearchPagesAsync(
+        string? query,
+        string? sort,
+        int? publicationYear,
+        int limit,
+        int offset,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PageCard>>(_searchResults);
 }
 
 internal sealed class FakeCounterLedger : ICounterLedger
