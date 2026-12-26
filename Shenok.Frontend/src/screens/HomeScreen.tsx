@@ -1,25 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ApiError } from '../api/client';
 import type { CatalogCategory, DiscoveryPageCard, HomeFeedSection, PageCard } from '../api/types';
 import { AppIcon } from '../components/AppIcon';
 import { CategoryTile, EditorialBanner, FeatureCard, HomeSectionHeading, PodcastCard, PreviewListRow, RankedRow, RoundButton, TopicCard, homeShadow } from '../components/home/HomeCards';
-import { CatalogCategoryPages, CatalogFeedPages } from '../components/home/CatalogCategoryPages';
 import { editorialItems, homeCategories, persianNumber, type EditorialItem, type HomeCategory } from '../content/editorial';
 import { DEMO_CONTENT_ENABLED, demoPages, type DemoEpisode, type DemoPage } from '../demo/catalog';
 import { theme } from '../theme';
 import { DemoPageScreen } from '../demo/DemoPages';
 import { Skeleton, SkeletonCircle, SkeletonLine } from '../components/ui';
 
-type HomeSheet = { kind: 'detail'; item: EditorialItem } | { kind: 'category'; category: HomeCategory; live?: boolean } | { kind: 'feed'; sectionKey: HomeFeedSection['key']; title: string } | { kind: 'collection' } | { kind: 'notifications' } | { kind: 'filters' };
 const waveform = [10, 21, 14, 28, 18, 31, 13, 35, 25, 17, 29, 39, 28, 19, 33, 24, 40, 30, 17, 25, 36, 20, 31, 15, 26, 19, 12];
 
-export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, onLibrary }: {
+export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, onLibrary, onOpenEditorial, onOpenCategory, onOpenFeed, onOpenCollection, onOpenNotifications, onOpenFilters }: {
   onOpenPage: (id: string) => void; onOpenDemoPage: (id: string) => void;
   onPlayDemo: (page: DemoPage, episode: DemoEpisode) => void;
   onSearch: (query?: string) => void; onLibrary: () => void;
+  onOpenEditorial: (item: EditorialItem) => void;
+  onOpenCategory: (category: HomeCategory, live?: boolean) => void;
+  onOpenFeed: (sectionKey: HomeFeedSection['key'], title: string) => void;
+  onOpenCollection: () => void; onOpenNotifications: () => void; onOpenFilters: () => void;
 }) {
   const [pages, setPages] = useState<PageCard[]>([]);
   const [feed, setFeed] = useState<HomeFeedSection[]>([]);
@@ -28,12 +29,10 @@ export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, o
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const [sheet, setSheet] = useState<HomeSheet | null>(null);
   const [previewStarted, setPreviewStarted] = useState(false);
   const [audioError, setAudioError] = useState('');
   const generation = useRef(0);
   const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const insets = useSafeAreaInsets();
   const prefetched = useRef<Set<string>>(new Set());
   const sample = demoPages[0];
   const episode = sample.episodes[0];
@@ -83,11 +82,10 @@ export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, o
   const trending = sectionItems('trending');
   const featured = editorsPicks[0] || sectionItems('latest')[0];
   const categoryTiles = categories.length ? categories.map(toCategoryTile) : homeCategories;
-  const openCategory = (category: HomeCategory) => setSheet({ kind: 'category', category, live: categories.some((item) => item.id === category.id) });
-  const showEditorial = (item: EditorialItem) => setSheet({ kind: 'detail', item });
-  const openCollection = () => setSheet({ kind: 'collection' });
-  const openFeed = (sectionKey: HomeFeedSection['key'], title: string) => setSheet({ kind: 'feed', sectionKey, title });
-  const categoryItems = sheet?.kind === 'category' ? editorialItems.filter((item) => item.category === sheet.category.id) : editorialItems;
+  const openCategory = (category: HomeCategory) => onOpenCategory(category, categories.some((item) => item.id === category.id));
+  const showEditorial = (item: EditorialItem) => onOpenEditorial(item);
+  const openCollection = () => onOpenCollection();
+  const openFeed = (sectionKey: HomeFeedSection['key'], title: string) => onOpenFeed(sectionKey, title);
 
   // Prefetch remote artwork for the currently visible feed so cards paint
   // without a flash when the user scrolls to them.
@@ -116,7 +114,7 @@ export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, o
       <View style={s.headerBrand}><Text accessibilityRole="header" style={s.headerTitle}>کاوش</Text><Text style={s.brandNote}>شنوک؛ شنیدن، جور دیگر</Text></View>
       <View style={s.headerActions}>
         <RoundButton icon="search" label="رفتن به جستجو" onPress={() => searchRef.current?.focus()} style={s.headerButton} />
-        <RoundButton icon="bell" label="اعلان‌ها" onPress={() => setSheet({ kind: 'notifications' })} style={s.headerButton} />
+        <RoundButton icon="bell" label="اعلان‌ها" onPress={onOpenNotifications} style={s.headerButton} />
       </View>
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.coral} colors={[theme.colors.coral]} />}>
@@ -124,7 +122,7 @@ export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, o
         <Pressable onPress={() => onSearch(query.trim())} accessibilityRole="button" accessibilityLabel="جستجوی پادکست" style={s.searchSubmit}><AppIcon name="search" color={theme.colors.coralDeep} size={23} /></Pressable>
         <TextInput ref={searchRef} value={query} onChangeText={setQuery} onSubmitEditing={() => onSearch(query.trim())} returnKeyType="search" placeholder="جستجوی نام پادکست…" placeholderTextColor="#8F827B" accessibilityLabel="نام پادکست" style={s.searchInput} maxLength={200} autoCorrect={false} />
         {query ? <RoundButton icon="close" label="پاک کردن جستجو" onPress={() => setQuery('')} style={s.clearSearch} /> : null}
-        <RoundButton icon="sliders" label="کاوش موضوع‌ها" onPress={() => setSheet({ kind: 'filters' })} style={s.filterButton} />
+        <RoundButton icon="sliders" label="کاوش موضوع‌ها" onPress={onOpenFilters} style={s.filterButton} />
       </View>
       <HomeRail compact>
         <Text style={s.suggestionLabel}>پیشنهادات:</Text>
@@ -137,10 +135,10 @@ export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, o
       <View style={s.section}>
         <HomeSectionHeading title="ممکن است دوست داشته باشید" subtitle={recommendations.length ? 'پیشنهادهایی از صفحه‌های پرطرفدار شنوک' : 'از میان جهان‌های شنیدنی، مسیر خودتان را پیدا کنید'} onAction={recommendations.length ? () => openFeed('recommendations', 'پیشنهادهای شنوک') : openCollection} />
         {recommendations.length ? <HomeRail>{recommendations.map((page) => <TopicCard key={page.pageId} title={page.title} detail={page.categoryName || `${persianNumber(page.subscriberCount)} دنبال‌کننده`} icon="headphones" color={theme.colors.teal} image={page.coverImageUrl ? { uri: page.coverImageUrl } : undefined} onPress={() => onOpenPage(page.pageId)} />)}</HomeRail> : <HomeRail>
-          <TopicCard title="اسرار رنگ و فرم" detail="دنیای تصویرگری" icon="palette" color="#E98A13" onPress={() => setSheet({ kind: 'category', category: homeCategories[0] })} />
-          <TopicCard title="هارمونی سکوت" detail="آرامش در شنیدن" icon="leaf" color="#008C70" onPress={() => setSheet({ kind: 'category', category: homeCategories[1] })} />
-          <TopicCard title="آواهای کهن" detail="روایت‌های ماندگار" icon="mic" color="#E1A900" onPress={() => setSheet({ kind: 'category', category: homeCategories[3] })} />
-          <TopicCard title="معماری خیال" detail="نور، سایه، زندگی" icon="museum" color="#293A44" onPress={() => setSheet({ kind: 'category', category: homeCategories[4] })} />
+          <TopicCard title="اسرار رنگ و فرم" detail="دنیای تصویرگری" icon="palette" color="#E98A13" onPress={() => openCategory(homeCategories[0])} />
+          <TopicCard title="هارمونی سکوت" detail="آرامش در شنیدن" icon="leaf" color="#008C70" onPress={() => openCategory(homeCategories[1])} />
+          <TopicCard title="آواهای کهن" detail="روایت‌های ماندگار" icon="mic" color="#E1A900" onPress={() => openCategory(homeCategories[3])} />
+          <TopicCard title="معماری خیال" detail="نور، سایه، زندگی" icon="museum" color="#293A44" onPress={() => openCategory(homeCategories[4])} />
         </HomeRail>}
       </View>
 
@@ -193,29 +191,6 @@ export function HomeScreen({ onOpenPage, onOpenDemoPage, onPlayDemo, onSearch, o
       <Pressable accessibilityRole="button" accessibilityLabel="باز کردن پخش‌کننده صدای نمونه" onPress={openFullPlayer} style={s.miniCopy}><Image source={sample.cover} style={s.miniArt} /><View style={s.miniText}><Text numberOfLines={1} style={s.miniTitle}>{sample.title} · {episode.title}</Text><Text style={s.miniMeta}>{status.playing ? 'در حال پخش نمونه' : 'صدای نمونه'} · {timeLabel(currentTime)} / {timeLabel(duration)}</Text></View></Pressable>
       <RoundButton icon={status.playing ? 'pause' : 'play'} label={status.playing ? 'مکث پخش‌کننده کوچک' : 'پخش پخش‌کننده کوچک'} onPress={togglePreview} accent />
     </View> : null}
-
-    <Modal visible={sheet !== null} transparent animationType="slide" onRequestClose={() => setSheet(null)} statusBarTranslucent>
-      <View style={s.modalRoot}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => setSheet(null)} accessibilityRole="button" accessibilityLabel="بستن پنجره" />
-        <View style={[s.sheet, { paddingBottom: Math.max(20, insets.bottom) }]} accessibilityViewIsModal>
-          <View style={s.sheetHandle} />
-          <View style={s.sheetHeader}><Text accessibilityRole="header" style={s.sheetTitle}>{sheet?.kind === 'detail' ? 'از ویترین شنوک' : sheet?.kind === 'category' ? sheet.category.title : sheet?.kind === 'feed' ? sheet.title : sheet?.kind === 'notifications' ? 'اعلان‌ها' : sheet?.kind === 'filters' ? 'دنیای شنیدنی شما' : 'ویترین شنیدنی‌ها'}</Text><RoundButton icon="close" label="بستن" onPress={() => setSheet(null)} /></View>
-          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            {sheet?.kind === 'detail' ? <>
-              <Image source={sheet.item.image} style={s.sheetArt} accessibilityLabel={sheet.item.title} />
-              <Text style={s.sheetBadge}>پیش‌نمایش محتوای ویترین</Text><Text style={s.sheetItemTitle}>{sheet.item.title}</Text><Text style={s.sheetDescription}>{sheet.item.description}</Text>
-              <Text style={s.sheetNote}>این جلد و معرفی، پیش‌نمایش است و هنوز قسمت صوتی منتشرشده ندارد. برای شنیدن، صفحه‌های منتشرشده یا صداهای نمونه را انتخاب کنید.</Text>
-              <Pressable onPress={() => { setSheet(null); onSearch(); }} accessibilityRole="button" style={s.sheetPrimary}><Text style={s.sheetPrimaryText}>کاوش پادکست‌های منتشرشده</Text><AppIcon name="arrow-left" color="#FFFFFF" size={19} /></Pressable>
-              {DEMO_CONTENT_ENABLED ? <Pressable onPress={() => { setSheet(null); onOpenDemoPage(sample.id); }} accessibilityRole="button" style={s.sheetSecondary}><Text style={s.sheetSecondaryText}>شنیدن یک صدای نمونه</Text></Pressable> : null}
-            </> : sheet?.kind === 'notifications' ? <View style={s.notificationState}><View style={s.notificationIcon}><AppIcon name="bell" color={theme.colors.coral} size={30} /></View><Text style={s.sheetItemTitle}>همراه شنیدنی‌های تازه</Text><Text style={s.sheetDescription}>اعلان‌ها هنوز فعال نشده‌اند. صفحه‌های دنبال‌شده و فهرست‌های خود را در کتابخانه ببینید.</Text><Pressable onPress={() => { setSheet(null); onLibrary(); }} accessibilityRole="button" style={s.sheetPrimary}><Text style={s.sheetPrimaryText}>رفتن به کتابخانه من</Text><AppIcon name="bookmark" color="#FFFFFF" size={18} /></Pressable></View>
-              : sheet?.kind === 'filters' ? <><Text style={s.sheetDescription}>{categories.length ? 'موضوع دلخواهتان را از میان صفحه‌های منتشرشده انتخاب کنید.' : 'موضوع دلخواهتان را در ویترین انتخاب کنید. جستجوی پادکست‌های منتشرشده بر اساس نام انجام می‌شود.'}</Text><View style={s.categoryGrid}>{categoryTiles.map((category) => <CategoryTile key={category.id} category={category} onPress={() => openCategory(category)} />)}</View></>
-              : sheet?.kind === 'category' && sheet.live ? <CatalogCategoryPages key={sheet.category.id} categoryId={sheet.category.id} onOpenPage={(id) => { setSheet(null); onOpenPage(id); }} />
-              : sheet?.kind === 'feed' ? <CatalogFeedPages key={sheet.sectionKey} sectionKey={sheet.sectionKey} onOpenPage={(id) => { setSheet(null); onOpenPage(id); }} />
-              : <><Text style={s.sheetDescription}>این مجموعه، پیش‌نمایشی از موضوع‌های شنیدنی شنوک است.</Text>{categoryItems.map((item) => <PreviewListRow key={item.id} item={item} onPress={() => showEditorial(item)} />)}<Pressable onPress={() => { setSheet(null); onSearch(); }} accessibilityRole="button" style={s.sheetPrimary}><Text style={s.sheetPrimaryText}>جستجو در صفحه‌های منتشرشده</Text><AppIcon name="search" color="#FFFFFF" size={18} /></Pressable></>}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
   </View>;
 }
 
@@ -246,5 +221,4 @@ const s = StyleSheet.create({
   emptyState: { backgroundColor: '#F1F4F0', alignItems: 'center', borderRadius: 22, padding: 24, gap: 8 }, emptyTitle: { fontFamily: theme.fontBold, color: theme.colors.teal, fontSize: 14 }, emptyDetail: { fontFamily: theme.fonts.regular, color: theme.colors.muted, fontSize: 11, textAlign: 'center', lineHeight: 21 },
   endMark: { paddingVertical: 24, alignItems: 'center', gap: 7 }, endText: { fontFamily: theme.fonts.regular, color: '#A49183', fontSize: 10 },
   miniPlayer: { marginHorizontal: 20, marginTop: 5, marginBottom: 8, borderRadius: 35, padding: 7, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, backgroundColor: '#EDE9E6', ...homeShadow }, miniCopy: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 9, minWidth: 0 }, miniArt: { width: 43, height: 43, borderRadius: 23, borderWidth: 2, borderColor: '#FFFFFF' }, miniText: { flex: 1 }, miniTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 11, lineHeight: 22, textAlign: 'right' }, miniMeta: { fontFamily: theme.fonts.regular, fontSize: 9, lineHeight: 18, color: theme.colors.coralDeep, textAlign: 'right' },
-  modalRoot: { flex: 1, backgroundColor: '#251E195C', justifyContent: 'flex-end', alignItems: 'center', ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }) }, sheet: { width: '100%', maxWidth: 680, maxHeight: '86%', backgroundColor: theme.colors.background, borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingTop: 10 }, sheetHandle: { alignSelf: 'center', width: 40, height: 4, backgroundColor: '#DFD5CE', borderRadius: 4, marginBottom: 10 }, sheetHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }, sheetTitle: { fontFamily: theme.fontBold, fontSize: 18, color: theme.colors.ink }, sheetArt: { width: '100%', height: 210, resizeMode: 'cover', borderRadius: 22 }, sheetBadge: { fontFamily: theme.fonts.regular, fontSize: 10, color: theme.colors.coralDeep, textAlign: 'right', marginTop: 16, marginBottom: 7 }, sheetItemTitle: { fontFamily: theme.fontBold, fontSize: 21, lineHeight: 34, color: theme.colors.ink, textAlign: 'right' }, sheetDescription: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 27, color: theme.colors.muted, textAlign: 'right', marginVertical: 12 }, sheetNote: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 24, color: theme.colors.teal, backgroundColor: '#ECF2F0', padding: 13, borderRadius: 16, textAlign: 'right', marginBottom: 12 }, sheetPrimary: { flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 9, borderRadius: theme.radius.pill, minHeight: 50, backgroundColor: theme.colors.coral, paddingHorizontal: 14, marginTop: 6 }, sheetPrimaryText: { fontFamily: theme.fontBold, fontSize: 12, color: '#FFFFFF' }, sheetSecondary: { justifyContent: 'center', alignItems: 'center', minHeight: 49, marginTop: 6 }, sheetSecondaryText: { fontFamily: theme.fontBold, color: theme.colors.teal, fontSize: 12 }, notificationState: { paddingVertical: 16 }, notificationIcon: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#FFE7DF', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 23 },
 });

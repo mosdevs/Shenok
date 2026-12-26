@@ -104,3 +104,27 @@ export type ApiProblem = {
   traceId?: string;
   errors?: Record<string, string[]>;
 };
+
+export type UserListeningStats = {
+  totalPlays: number;
+  totalListeningSeconds: number;
+  completedVoices: number;
+  lastPlayedAt: string | null;
+};
+
+export type UserBadge = {
+  badgeId: string;
+  name: string;
+  description: string;
+  isEarned: boolean;
+  progress: number;
+  target: number;
+  earnedAt: string | null;
+};
+
+export type WeeklyListeningGoal = {
+  weekStart: string;
+  targetSeconds: number;
+  listenedSeconds: number;
+  isMet: boolean;
+};

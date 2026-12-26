@@ -15,7 +15,10 @@ import type {
   PlaylistSummary,
   RegisterBody,
   ScanResult,
+  UserBadge,
+  UserListeningStats,
   UserProfile,
+  WeeklyListeningGoal,
 } from './types';
 
 const ACCESS_KEY = 'shenok.access-token';
@@ -194,9 +197,14 @@ export const api = {
   me: () => request<UserProfile>('/users/me'),
   updateMe: (body: { username: string; displayName: string; avatarUrl?: string | null; bio?: string | null }) => request<UserProfile>('/users/me', { method: 'PATCH', body }),
   changePassword: (body: { currentPassword?: string | null; newPassword: string }) => request<void>('/users/me/password', { method: 'POST', body }),
+
+  listeningStats: () => request<UserListeningStats>('/users/me/stats'),
+  badges: () => request<UserBadge[]>('/users/me/badges'),
+  weeklyGoal: () => request<WeeklyListeningGoal>('/users/me/weekly-goal'),
   publicProfile: (username: string) => request<{ username: string; displayName: string; avatarUrl: string | null; bio: string | null }>(`/users/${encodeURIComponent(username)}`),
 
-  listPages: (query?: string, limit = 20, offset = 0) => request<PageCard[]>(`/pages${toQuery({ query, limit, offset })}`),
+  listPages: (query?: string, sort?: string, publicationYear?: number, limit = 20, offset = 0) =>
+    request<PageCard[]>(`/pages${toQuery({ query, sort, publicationYear, limit, offset })}`),
   getHomeFeed: (limit = 12, offset = 0) => request<HomeFeed>(`/home/feed${toQuery({ limit, offset })}`),
   listCategories: (limit = 50, offset = 0) => request<CatalogCategory[]>(`/categories${toQuery({ limit, offset })}`),
   listCategoryPages: (categoryId: string, limit = 12, offset = 0) => request<DiscoveryPageCard[]>(`/categories/${encodeURIComponent(categoryId)}/pages${toQuery({ limit, offset })}`),

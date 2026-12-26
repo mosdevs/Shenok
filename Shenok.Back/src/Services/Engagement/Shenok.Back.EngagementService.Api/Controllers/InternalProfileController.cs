@@ -31,7 +31,7 @@ public sealed class InternalProfileController(
         UseCaseHttp.OkAsync(
             HttpContext,
             new GetUserBadgesRequest(userId),
-            (request, token) => badges.ExecuteAsync(request, token),
+            async (request, token) => (await badges.ExecuteAsync(request, token)).Badges,
             cancellationToken);
 
     [HttpGet("/internal/users/{userId:guid}/weekly-goal")]

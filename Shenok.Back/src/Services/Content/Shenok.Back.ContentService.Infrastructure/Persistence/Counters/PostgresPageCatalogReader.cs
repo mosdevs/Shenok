@@ -1,4 +1,6 @@
+using System.Data;
 using System.Text;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Shenok.Back.ContentService.Application.Common;
 using Shenok.Back.ContentService.Application.Common.Interfaces;
@@ -74,7 +76,11 @@ public sealed class PostgresPageCatalogReader(ContentDbContext db) : IPageCatalo
         var likeTerm = string.IsNullOrWhiteSpace(query) ? null : $"%{EscapeLike(query)}%";
         var orderBy = NormalizeSort(sort);
 
-        var rows = await db.Database.SqlQuery<PageSearchRow>($"""
+        // NOTE: every interpolated value must reach Postgres with a known type. A null
+        // parameter (e.g. a missing publicationYear or query) is sent untyped and makes
+        // Postgres fail with "could not determine data type of parameter", so optional
+        // predicates are appended only when they carry a value.
+        var sql = new StringBuilder("""
             SELECT
                 p.id AS "Id",
                 p.title AS "Title",
@@ -85,17 +91,60 @@ public sealed class PostgresPageCatalogReader(ContentDbContext db) : IPageCatalo
             LEFT JOIN voices AS v ON v.page_id = p.id
             LEFT JOIN voice_counters AS vc ON vc.voice_id = v.id
             WHERE p.status = 'Published'
-              AND ({likeTerm} IS NULL OR p.title ILIKE {likeTerm} ESCAPE '\' OR p.description ILIKE {likeTerm} ESCAPE '\')
-              AND ({publicationYear} IS NULL OR EXTRACT(YEAR FROM p.created_at)::int = {publicationYear})
+            """);
+
+        var parameters = new List<NpgsqlParameter>();
+        var nextParameter = 0;
+
+        if (likeTerm is not null)
+        {
+            sql.Append($"""
+                AND (p.title ILIKE @p{nextParameter} ESCAPE '\' OR p.description ILIKE @p{nextParameter + 1} ESCAPE '\')
+                """);
+            parameters.Add(new NpgsqlParameter($"p{nextParameter}", likeTerm));
+            parameters.Add(new NpgsqlParameter($"p{nextParameter + 1}", likeTerm));
+            nextParameter += 2;
+        }
+
+        if (publicationYear is { } year)
+        {
+            sql.Append($"""
+                AND EXTRACT(YEAR FROM p.created_at)::int = @p{nextParameter}
+                """);
+            parameters.Add(new NpgsqlParameter($"p{nextParameter}", year));
+            nextParameter++;
+        }
+
+        sql.Append($"""
             GROUP BY p.id, p.title, p.cover_image_url, pc.subscriber_count
-            ORDER BY
-                CASE WHEN {orderBy} = 'popular' THEN COALESCE(pc.subscriber_count, 0) END DESC,
-                CASE WHEN {orderBy} = 'most-listened' THEN COALESCE(SUM(vc.play_count), 0) END DESC,
-                CASE WHEN {orderBy} = 'newest' OR {orderBy} IS NULL THEN p.created_at END DESC,
-                p.id ASC
-            LIMIT {limit} OFFSET {offset}
-            """)
-            .ToListAsync(cancellationToken);
+            ORDER BY {orderBy}
+            LIMIT @p{nextParameter} OFFSET @p{nextParameter + 1}
+            """);
+        parameters.Add(new NpgsqlParameter($"p{nextParameter}", limit));
+        parameters.Add(new NpgsqlParameter($"p{nextParameter + 1}", offset));
+
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql.ToString();
+        command.Parameters.AddRange(parameters.ToArray());
+
+        var rows = new List<PageSearchRow>();
+        using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                rows.Add(new PageSearchRow
+                {
+                    Id = reader.GetGuid(0),
+                    Title = reader.GetString(1),
+                    Cover = reader.IsDBNull(2) ? null : reader.GetString(2),
+                    SubscriberCount = reader.GetInt64(3),
+                });
+            }
+        }
 
         return rows.Select(row => new PageCard(row.Id, row.Title, row.Cover, row.SubscriberCount)).ToList();
     }
@@ -117,15 +166,17 @@ public sealed class PostgresPageCatalogReader(ContentDbContext db) : IPageCatalo
         return sb.ToString();
     }
 
+    // Every branch returns a whitelisted SQL ordering snippet, so interpolating it
+    // into the query text cannot inject arbitrary SQL.
     private static string NormalizeSort(string? sort)
     {
         var value = (sort ?? "newest").Trim().ToLowerInvariant();
         return value switch
         {
-            "popular" => "popular",
-            "most-listened" => "most-listened",
-            "most_listened" => "most-listened",
-            _ => "newest",
+            "popular" => "COALESCE(pc.subscriber_count, 0) DESC, p.created_at DESC, p.id ASC",
+            "most-listened" => "COALESCE(SUM(vc.play_count), 0) DESC, p.created_at DESC, p.id ASC",
+            "most_listened" => "COALESCE(SUM(vc.play_count), 0) DESC, p.created_at DESC, p.id ASC",
+            _ => "p.created_at DESC, p.id ASC",
         };
     }
 }

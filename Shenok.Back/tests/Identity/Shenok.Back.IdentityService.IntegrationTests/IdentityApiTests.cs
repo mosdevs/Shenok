@@ -20,6 +20,7 @@ public class IdentityApiTests : IAsyncLifetime
     private const string Password = "Secret123";
     private WebApplicationFactory<Program>? _factory;
     private HttpClient? _client;
+    private string? _database;
 
     public async Task InitializeAsync()
     {
@@ -232,6 +233,12 @@ public class IdentityApiTests : IAsyncLifetime
         _client?.Dispose();
         if (_factory is not null)
             await _factory.DisposeAsync();
+
+        if (_database is not null)
+        {
+            await DropDatabaseAsync(_database);
+            _database = null;
+        }
     }
 
     private async Task<AuthTokens> RegisterPhoneAndConfirmOtpAsync(string? phone = null)
@@ -321,7 +328,7 @@ public class IdentityApiTests : IAsyncLifetime
         phoneNumber
     };
 
-    private static async Task<string> EnsureDatabaseAsync()
+    private async Task<string> EnsureDatabaseAsync()
     {
         var database = $"shenok_identity_{Guid.NewGuid():N}";
         var admin = Environment.GetEnvironmentVariable("SHENOK_POSTGRES_ADMIN")
@@ -330,7 +337,60 @@ public class IdentityApiTests : IAsyncLifetime
         await connection.OpenAsync();
         await using var create = new NpgsqlCommand($"""CREATE DATABASE "{database}" """, connection);
         await create.ExecuteNonQueryAsync();
+        _database = database;
         var builder = new NpgsqlConnectionStringBuilder(admin) { Database = database };
         return builder.ConnectionString;
+    }
+
+    private async Task DropDatabaseAsync(string name)
+    {
+        if (!IsDropCandidate(name))
+        {
+            return;
+        }
+
+        var admin = Environment.GetEnvironmentVariable("SHENOK_POSTGRES_ADMIN")
+            ?? "Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres";
+        await using var connection = new NpgsqlConnection(admin);
+        await connection.OpenAsync();
+
+        // Drop while no other session is attached to the database.
+        await using (var terminate = new NpgsqlCommand(
+            """
+            SELECT pg_terminate_backend(pid)
+            FROM pg_stat_activity
+            WHERE datname = @name AND pid <> pg_backend_pid()
+            """,
+            connection))
+        {
+            terminate.Parameters.AddWithValue("name", name);
+            await terminate.ExecuteNonQueryAsync();
+        }
+
+        await using var drop = new NpgsqlCommand($"""DROP DATABASE IF EXISTS "{name}" """, connection);
+        await drop.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Only databases created by this fixture are eligible for cleanup. The name must match
+    /// <c>shenok_identity_</c> followed by 32 lowercase hex characters so an attacker-controlled
+    /// or mistyped value can never reach a <c>DROP DATABASE</c> command.
+    /// </summary>
+    private static bool IsDropCandidate(string name)
+    {
+        if (name.Length != 48 || !name.StartsWith("shenok_identity_", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var c in name.AsSpan(16))
+        {
+            if ((c < '0' || c > '9') && (c < 'a' || c > 'f'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

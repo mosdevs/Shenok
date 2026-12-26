@@ -37,7 +37,8 @@
           "photosPermission": "Choose a photo of a printed Shenok waveform to identify its audio.",
           "cameraPermission": "Take a photo of a printed Shenok waveform to identify its audio.",
           "microphonePermission": false
-        }
+        },
+        "expo-camera"
       ],
       "expo-document-picker"
     ]

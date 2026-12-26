@@ -139,6 +139,17 @@ export function Card({ children, style, elevation = 'md' }: { children: React.Re
   return <View style={[styles.card, styles[`elevation_${elevation}`], style]}>{children}</View>;
 }
 
+// One stat in the profile stats row: a large value with a label and optional subtitle.
+export function StatTile({ label, value, subtitle }: { label: string; value: React.ReactNode; subtitle?: string }) {
+  return (
+    <Card style={styles.statTile} elevation="sm">
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+      {subtitle ? <Text style={styles.statSubtitle}>{subtitle}</Text> : null}
+    </Card>
+  );
+}
+
 export function InlineMessage({ message, error = false }: { message: string; error?: boolean }) {
   return (
     <View style={[styles.inline, error && styles.inlineError]}>
@@ -172,12 +183,12 @@ export function ScreenHeader({ title, subtitle, onBack, action, onAction }: {
 export function Skeleton({ width, height, radius = theme.radius.sm, style }: {
   width: number | string; height: number | string; radius?: number; style?: ViewStyle;
 }) {
-  const anim = useRef(new Animated.Value(0)).current;
+  const anim = useRef(new Animated.Value(0));
   useEffect(() => {
-    Animated.loop(Animated.timing(anim, { toValue: 1, duration: 1400, useNativeDriver: true })).start();
-    return () => anim.stopAnimation();
-  }, [anim]);
-  const backgroundColor = anim.interpolate({
+    Animated.loop(Animated.timing(anim.current, { toValue: 1, duration: 1400, useNativeDriver: false })).start();
+    return () => anim.current.stopAnimation();
+  }, []);
+  const backgroundColor = anim.current.interpolate({
     inputRange: [0, 0.5, 1],
     outputRange: ['#F1E9E6', theme.colors.surfaceSoft, '#F1E9E6'],
   }) as unknown as string;
@@ -312,6 +323,10 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 19, fontWeight: '800', color: theme.colors.ink, textAlign: 'right' },
   link: { fontSize: 13, color: theme.colors.teal, fontWeight: '700' },
   card: { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface, padding: 16 },
+  statTile: { alignItems: 'center', padding: 14, borderRadius: theme.radius.card, backgroundColor: theme.colors.surfaceSoft },
+  statLabel: { fontSize: 11, color: theme.colors.muted, textAlign: 'right', marginBottom: 6 },
+  statValue: { fontSize: 20, fontWeight: '800', color: theme.colors.ink, textAlign: 'right' },
+  statSubtitle: { fontSize: 11, color: theme.colors.muted, textAlign: 'right', marginTop: 6, lineHeight: 18 },
   elevation_none: {},
   elevation_sm: theme.elevation.sm,
   elevation_md: theme.elevation.md,
