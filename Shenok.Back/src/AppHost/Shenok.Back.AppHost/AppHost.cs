@@ -73,10 +73,11 @@ var recognition = builder.AddProject<Projects.Shenok_Back_RecognitionService_Api
     .WithEnvironment("Database__MigrateOnStartup", "true");
 
 builder.AddProject<Projects.Shenok_Back_Gateway_Api>("gateway", options =>
-    {
-        options.ExcludeLaunchProfile = true;
-    })
-    .WithHttpEndpoint(port: 5080, name: "http")
+{
+    options.ExcludeLaunchProfile = true;
+})
+    .WithHttpEndpoint(port: 5080, name: "http", isProxied: false)
+    .WithEndpoint("http", endpoint => endpoint.TargetHost = "0.0.0.0")
     .WaitFor(identity)
     .WaitFor(content)
     .WaitFor(engagement)
