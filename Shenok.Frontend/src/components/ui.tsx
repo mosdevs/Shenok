@@ -195,25 +195,42 @@ export function Skeleton({ width, height, radius = theme.radius.sm, style }: {
   // which is safe regardless of extensibility. `useNativeDriver: true` runs the
   // shimmer on the UI thread, but RN's JS bookkeeping runs `stopTracking()` on
   // the value first, so this guard is still required.
+  let animatable = false;
   if (Object.isExtensible(anim.current)) {
     Object.defineProperty(anim.current, '_tracking', {
       value: null,
       writable: true,
       configurable: true,
     });
+    animatable = true;
   }
 
   useEffect(() => {
+    if (!animatable) {
+      // The value can never be tracked (e.g. it was frozen): paint the
+      // skeleton statically instead of crashing.
+      return;
+    }
     try {
       Animated.loop(
         Animated.timing(anim.current, { toValue: 1, duration: 1400, useNativeDriver: true }),
       ).start();
     } catch {
-      // If the value cannot be tracked at all (e.g. a frozen instance), skip
-      // the shimmer rather than crashing the render: the skeleton still paints
-      // statically in its surface color.
+      // If tracking cannot be established at start time (e.g. a frozen
+      // instance), skip the shimmer: the skeleton still paints statically in
+      // its surface color.
     }
-    return () => anim.current.stopAnimation();
+    return () => {
+      // With `useNativeDriver: true`, tearing down a running native loop on
+      // unmount can leave `_tracking` read-only, and stopTracking() then
+      // throws "Cannot assign to read-only property '_tracking'". A skeleton
+      // unmounting must never crash the screen, so the teardown is guarded.
+      try {
+        anim.current.stopAnimation();
+      } catch {
+        // Ignore: the native driver may have frozen the value already.
+      }
+    };
   }, []);
   const backgroundColor = anim.current.interpolate({
     inputRange: [0, 0.5, 1],
