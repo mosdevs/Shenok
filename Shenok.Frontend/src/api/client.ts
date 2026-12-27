@@ -43,6 +43,11 @@ let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let expiresAt: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
+let lastStorageError: Error | null = null;
+
+export function lastStorageErrorSnapshot(): Error | null {
+  return lastStorageError;
+}
 
 const tokenStorage = {
   async getItem(key: string): Promise<string | null> {
@@ -68,39 +73,57 @@ const tokenStorage = {
 };
 
 export async function loadStoredSession(): Promise<AuthTokens | null> {
-  const [access, refresh, expiry] = await Promise.all([
-    tokenStorage.getItem(ACCESS_KEY),
-    tokenStorage.getItem(REFRESH_KEY),
-    tokenStorage.getItem(EXPIRES_KEY),
-  ]);
-  accessToken = access;
-  refreshToken = refresh;
-  expiresAt = expiry;
-  return access && refresh && expiry
-    ? { accessToken: access, refreshToken: refresh, accessTokenExpiresAt: expiry }
-    : null;
+  try {
+    const [access, refresh, expiry] = await Promise.all([
+      tokenStorage.getItem(ACCESS_KEY),
+      tokenStorage.getItem(REFRESH_KEY),
+      tokenStorage.getItem(EXPIRES_KEY),
+    ]);
+    accessToken = access;
+    refreshToken = refresh;
+    expiresAt = expiry;
+    return access && refresh && expiry
+      ? { accessToken: access, refreshToken: refresh, accessTokenExpiresAt: expiry }
+      : null;
+  } catch (error) {
+    lastStorageError = error instanceof Error ? error : new Error(String(error));
+    return null;
+  }
 }
 
 export async function saveSession(tokens: AuthTokens): Promise<void> {
   accessToken = tokens.accessToken;
   refreshToken = tokens.refreshToken;
   expiresAt = tokens.accessTokenExpiresAt;
-  await Promise.all([
-    tokenStorage.setItem(ACCESS_KEY, tokens.accessToken),
-    tokenStorage.setItem(REFRESH_KEY, tokens.refreshToken),
-    tokenStorage.setItem(EXPIRES_KEY, tokens.accessTokenExpiresAt),
-  ]);
+  try {
+    await Promise.all([
+      tokenStorage.setItem(ACCESS_KEY, tokens.accessToken),
+      tokenStorage.setItem(REFRESH_KEY, tokens.refreshToken),
+      tokenStorage.setItem(EXPIRES_KEY, tokens.accessTokenExpiresAt),
+    ]);
+    lastStorageError = null;
+  } catch (error) {
+    lastStorageError = error instanceof Error ? error : new Error(String(error));
+    // Secure storage is unavailable on this device (for example no lock screen on
+    // Android, or no passcode / restricted keychain on iOS). Tokens stay in
+    // memory for this session so a successful login still works, but they will
+    // not survive an app restart until secure storage becomes available.
+  }
 }
 
 export async function clearSession(): Promise<void> {
   accessToken = null;
   refreshToken = null;
   expiresAt = null;
-  await Promise.all([
-    tokenStorage.deleteItem(ACCESS_KEY),
-    tokenStorage.deleteItem(REFRESH_KEY),
-    tokenStorage.deleteItem(EXPIRES_KEY),
-  ]);
+  try {
+    await Promise.all([
+      tokenStorage.deleteItem(ACCESS_KEY),
+      tokenStorage.deleteItem(REFRESH_KEY),
+      tokenStorage.deleteItem(EXPIRES_KEY),
+    ]);
+  } catch (error) {
+    lastStorageError = error instanceof Error ? error : new Error(String(error));
+  }
 }
 
 function toQuery(values: Record<string, string | number | undefined | null>): string {

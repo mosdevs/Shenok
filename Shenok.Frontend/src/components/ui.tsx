@@ -184,15 +184,35 @@ export function Skeleton({ width, height, radius = theme.radius.sm, style }: {
   width: number | string; height: number | string; radius?: number; style?: ViewStyle;
 }) {
   const anim = useRef(new Animated.Value(0));
+
+  // `Animated.timing(...).start()` calls `value.stopTracking()` on every start
+  // (AnimatedImplementation.timingImpl → AnimatedValue.stopTracking), which
+  // assigns `this._tracking` on the value. On some devices the value instance
+  // ends up non-extensible and that assignment throws
+  // "Cannot add new property '_tracking'", crashing the render. Pre-declaring
+  // `_tracking` as a writable own property while the value is still extensible
+  // makes the assignment hit an existing property instead of adding a new one,
+  // which is safe regardless of extensibility. `useNativeDriver: true` runs the
+  // shimmer on the UI thread, but RN's JS bookkeeping runs `stopTracking()` on
+  // the value first, so this guard is still required.
+  if (Object.isExtensible(anim.current)) {
+    Object.defineProperty(anim.current, '_tracking', {
+      value: null,
+      writable: true,
+      configurable: true,
+    });
+  }
+
   useEffect(() => {
-    // `backgroundColor` is on React Native's native-animated allowlist
-    // (NativeAnimatedAllowlist.js), so the shimmer runs on the UI thread via
-    // `useNativeDriver: true`. The JS driver's `Animated.loop` bookkeeping can
-    // throw "Cannot add new property '_tracking'" on AnimatedValue.stopTracking
-    // (reset() → stopTracking() on a fresh value), which surfaced on real
-    // devices. Native driver uses _startNativeLoop instead of the JS
-    // restart/reset/stopTracking cycle, avoiding it.
-    Animated.loop(Animated.timing(anim.current, { toValue: 1, duration: 1400, useNativeDriver: true })).start();
+    try {
+      Animated.loop(
+        Animated.timing(anim.current, { toValue: 1, duration: 1400, useNativeDriver: true }),
+      ).start();
+    } catch {
+      // If the value cannot be tracked at all (e.g. a frozen instance), skip
+      // the shimmer rather than crashing the render: the skeleton still paints
+      // statically in its surface color.
+    }
     return () => anim.current.stopAnimation();
   }, []);
   const backgroundColor = anim.current.interpolate({
