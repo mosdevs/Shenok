@@ -185,7 +185,14 @@ export function Skeleton({ width, height, radius = theme.radius.sm, style }: {
 }) {
   const anim = useRef(new Animated.Value(0));
   useEffect(() => {
-    Animated.loop(Animated.timing(anim.current, { toValue: 1, duration: 1400, useNativeDriver: false })).start();
+    // `backgroundColor` is on React Native's native-animated allowlist
+    // (NativeAnimatedAllowlist.js), so the shimmer runs on the UI thread via
+    // `useNativeDriver: true`. The JS driver's `Animated.loop` bookkeeping can
+    // throw "Cannot add new property '_tracking'" on AnimatedValue.stopTracking
+    // (reset() → stopTracking() on a fresh value), which surfaced on real
+    // devices. Native driver uses _startNativeLoop instead of the JS
+    // restart/reset/stopTracking cycle, avoiding it.
+    Animated.loop(Animated.timing(anim.current, { toValue: 1, duration: 1400, useNativeDriver: true })).start();
     return () => anim.current.stopAnimation();
   }, []);
   const backgroundColor = anim.current.interpolate({
