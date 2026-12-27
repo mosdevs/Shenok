@@ -63,7 +63,7 @@ export function SearchScreen({
       <Field label="جست‌وجو" value={query} onChangeText={setQuery} placeholder="نام پادکست یا توضیحات را بنویسید" returnKeyType="search" />
 
       <View style={styles.filterRow}>
-        <Field label="مرتب‌سازی" value={sort} onChangeText={setSort} placeholder="انتخاب کنید" />
+        <Field label="مرتب‌سازی" value={sort} onChangeText={setSort} placeholder="انتخاب کنید" editable={false} />
         <Field label="سال انتشار" value={publicationYear} onChangeText={setPublicationYear} placeholder="مثلاً 1400" keyboardType="numeric" />
       </View>
 

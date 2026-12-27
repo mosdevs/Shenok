@@ -42,7 +42,7 @@ export function PlaylistScreen({ playlistId, onBack, onPlay }: PlaylistScreenPro
       <Field label="نام فهرست" value={newName} onChangeText={setNewName} />
       <View style={styles.inlineActions}><ActionButton label="تغییر نام" onPress={rename} style={{ flex: 1 }} /><ActionButton label="حذف" variant="secondary" onPress={remove} style={{ flex: 1 }} /></View>
       <SectionTitle title={`قسمت‌ها · ${playlist.voices.length}`} />
-      {!playlist.voices.length ? <EmptyNotice title="فهرست خالی است" detail="از صفحه پادکست، قسمت‌ها را با دکمه افزودن به فهرست اضافه کنید." /> : playlist.voices.map((voice) => <Pressable key={voice.id} onPress={() => onPlay(voice.id, voice.title)} style={styles.listRow}><PageArt title={voice.title} size={56} /><View style={styles.rowText}><Text style={styles.rowTitle}>{voice.title}</Text><Text style={styles.rowMeta}>برای پخش لمس کنید</Text></View><Text style={styles.playInline}>▶</Text></Pressable>)}
+      {!playlist.voices.length ? <EmptyNotice title="فهرست خالی است" detail="از صفحه پادکست، قسمت‌ها را با دکمه افزودن به فهرست اضافه کنید." /> : playlist.voices.map((voiceId) => <Pressable key={voiceId} onPress={() => onPlay(voiceId, voiceId)} style={styles.listRow}><PageArt title={voiceId} size={56} /><View style={styles.rowText}><Text style={styles.rowTitle}>{voiceId}</Text><Text style={styles.rowMeta}>برای پخش لمس کنید</Text></View><Text style={styles.playInline}>▶</Text></Pressable>)}
     </> : <ActivityIndicator color={theme.colors.coral} />}
   </ScrollView>;
 }

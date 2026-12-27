@@ -77,7 +77,9 @@ export type ScanResult = {
 export type Favorite = { pageId: string; createdAt: string };
 export type PlaylistSummary = { id: string; name: string; voiceCount: number };
 export type PlaylistVoice = { id: string; title: string };
-export type PlaylistDetail = { id: string; name: string; voices: PlaylistVoice[] };
+// The Gateway returns playlist voices as a list of voice id strings (not voice
+// objects with titles). Keep the client type honest to that contract.
+export type PlaylistDetail = { id: string; name: string; voices: string[] };
 export type DownloadItem = {
   voiceId: string;
   title: string | null;

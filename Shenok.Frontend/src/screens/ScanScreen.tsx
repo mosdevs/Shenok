@@ -37,6 +37,7 @@ export function ScanScreen({ onBack, onOpenPage, onPlay }: ScanScreenProps) {
     if (busy || result) return;
     const photo = await camera.current?.takePictureAsync({ quality: 0.85 });
     if (!photo) return;
+    setCaptured(true);
     scanAsset({ uri: photo.uri, name: 'waveform.jpg', type: 'image/jpeg' });
   }, [busy, result]);
 
@@ -69,6 +70,7 @@ export function ScanScreen({ onBack, onOpenPage, onPlay }: ScanScreenProps) {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) { setError('برای انتخاب عکس از گالрея، اجازه دسترسی به تصاویر لازم است.'); return; }
+      setCaptured(true);
       const picker = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: false });
       if (picker.canceled || !picker.assets.length) return;
       const asset = picker.assets[0];

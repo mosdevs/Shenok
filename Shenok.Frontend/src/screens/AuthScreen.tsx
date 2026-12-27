@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, ApiError, saveSession } from '../api/client';
 import { ActionButton, BrandMark, Card, Field, InlineMessage } from '../components/ui';
 import { theme } from '../theme';
@@ -112,8 +112,12 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
           <Text style={styles.switchText} onPress={() => changeMode(otpPurpose === 'register' ? 'register' : 'login')}>بازگشت</Text>
         </> : <>
           <View style={styles.toggleRow}>
-            <Text onPress={() => setIdentifierType('phone')} style={[styles.toggle, identifierType === 'phone' && styles.toggleActive]}>موبایل</Text>
-            <Text onPress={() => setIdentifierType('email')} style={[styles.toggle, identifierType === 'email' && styles.toggleActive]}>ایمیل</Text>
+            <Pressable onPress={() => setIdentifierType('phone')} style={({ pressed }) => [pressed && styles.togglePressed]}>
+              <Text style={[styles.toggle, identifierType === 'phone' && styles.toggleActive]}>موبایل</Text>
+            </Pressable>
+            <Pressable onPress={() => setIdentifierType('email')} style={({ pressed }) => [pressed && styles.togglePressed]}>
+              <Text style={[styles.toggle, identifierType === 'email' && styles.toggleActive]}>ایمیل</Text>
+            </Pressable>
           </View>
           <Field label={identifierType === 'email' ? 'ایمیل' : 'شماره موبایل'} value={identifierType === 'email' ? email : phone} onChangeText={identifierType === 'email' ? setEmail : setPhone} placeholder={identifierType === 'email' ? 'name@example.com' : '09…'} keyboardType={identifierType === 'email' ? 'email-address' : 'phone-pad'} rightToLeft={identifierType !== 'email'} />
           <Field label="رمز عبور" value={password} onChangeText={setPassword} placeholder="رمز عبور" secureTextEntry />
@@ -151,6 +155,7 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: 16, padding: 4, marginBottom: 16 },
   toggle: { flex: 1, textAlign: 'center', paddingVertical: 10, borderRadius: 13, color: theme.colors.muted, fontWeight: '700' },
   toggleActive: { backgroundColor: theme.colors.white, color: theme.colors.teal },
+  togglePressed: { opacity: 0.8 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12 },
   rule: { flex: 1, height: 1, backgroundColor: '#E9DFDC' },
   switchText: { color: theme.colors.muted, textAlign: 'center', fontSize: 14, marginTop: 17, fontWeight: '600' },

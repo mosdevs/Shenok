@@ -71,7 +71,7 @@ export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
       const notice = 'notice' in playback ? playback.notice : undefined;
       const storePath = 'storePath' in playback ? playback.storePath : undefined;
       setRoute({ kind: 'player', voiceId, title, audioUrl: playback.audioUrl, duration: playback.duration, resumeAt: direct?.resumeAt ?? resumeAt, pageId, notice, storePath });
-    } catch (error) { /* no-op: PlayerScreen/error surfaced via InlineMessage there */ }
+    } catch (error) { Alert.alert('خطا در شروع پخش', messageFor(error)); }
     finally { setBusy(false); }
   }
 
@@ -86,7 +86,7 @@ export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
         return;
       }
       Alert.alert('افزودن به فهرست', 'یک فهرست را انتخاب کنید.', [
-        ...lists.slice(0, 3).map((list) => ({ text: list.name, onPress: () => api.getPlaylist(list.id).then((current) => api.replacePlaylistVoices(list.id, [...new Set([...current.voices.map((voice) => voice.id), voiceId])])).then(() => Alert.alert('انجام شد', 'قسمت به فهرست اضافه شد.')).catch((e) => Alert.alert('خطا', messageFor(e))) })),
+        ...lists.slice(0, 3).map((list) => ({ text: list.name, onPress: () => api.getPlaylist(list.id).then((current) => api.replacePlaylistVoices(list.id, [...new Set([...current.voices, voiceId])])).then(() => Alert.alert('انجام شد', 'قسمت به فهرست اضافه شد.')).catch((e) => Alert.alert('خطا', messageFor(e))) })),
         { text: 'انصراف', style: 'cancel' },
       ]);
     } catch (error) { Alert.alert('خطا', messageFor(error)); }
