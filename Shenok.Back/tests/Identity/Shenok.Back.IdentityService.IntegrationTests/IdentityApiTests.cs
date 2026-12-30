@@ -104,6 +104,23 @@ public class IdentityApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Refresh_uses_the_token_owner_instead_of_an_unrelated_caller_header()
+    {
+        var tokens = await RegisterPhoneAndConfirmOtpAsync();
+        var owner = ReadJwtClaim(tokens.AccessToken, "sub");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/refresh")
+        {
+            Content = JsonContent.Create(new { refreshToken = tokens.RefreshToken })
+        };
+        request.Headers.Add("X-User-Id", Guid.NewGuid().ToString("D"));
+        using var response = await _client!.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var refreshed = await response.Content.ReadFromJsonAsync<AuthTokens>();
+        Assert.Equal(owner, ReadJwtClaim(refreshed!.AccessToken, "sub"));
+    }
+
+    [Fact]
     public async Task Pending_phone_rejects_a_second_register_code_until_the_first_expires()
     {
         var phone = UniquePhone();

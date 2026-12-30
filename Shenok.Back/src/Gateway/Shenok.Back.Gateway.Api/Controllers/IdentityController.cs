@@ -28,6 +28,7 @@ public sealed class IdentityController(IIdentityClient identity) : ControllerBas
     public Task<IActionResult> Login(LoginBody? body, CancellationToken cancellationToken) =>
         Proxy(identity.LoginAsync(body ?? new LoginBody(null, null, null), cancellationToken));
 
+    [AllowAnonymous]
     [HttpPost("/refresh")]
     public Task<IActionResult> Refresh(RefreshBody? body, CancellationToken cancellationToken) =>
         Proxy(identity.RefreshAsync(body ?? new RefreshBody(null), cancellationToken));

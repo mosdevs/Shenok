@@ -6,6 +6,7 @@
     "expo": "~58.1.1",
     "expo-audio": "~58.0.12",
     "expo-camera": "~58.0.15",
+    "expo-constants": "~58.0.16",
     "expo-document-picker": "~58.0.5",
     "expo-font": "~58.0.12",
     "expo-image-picker": "~58.0.10",
@@ -28,7 +29,10 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "export:android": "expo export --platform android"
+    "test": "node --test tests/*.test.cjs",
+    "start:lan": "expo start --lan --clear",
+    "export:android": "expo export --platform android",
+    "export:all": "expo export --platform android --platform ios --platform web"
   },
   "private": true
 }

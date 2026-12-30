@@ -6,7 +6,7 @@ using Shenok.Back.Gateway.Application.Common.Interfaces;
 
 namespace Shenok.Back.Gateway.Api.Http;
 
-internal sealed class HttpContentGateway(IHttpClientFactory factory) : IContentGateway
+internal sealed class HttpContentGateway(IHttpClientFactory factory, GatewayPlaybackSettings playbackSettings) : IContentGateway
 {
     public async Task<CatalogPage> GetPageAsync(Guid pageId, CancellationToken cancellationToken)
     {
@@ -87,7 +87,14 @@ internal sealed class HttpContentGateway(IHttpClientFactory factory) : IContentG
         if (string.IsNullOrEmpty(issued.Playlist) || issued.ExpiresUnixSeconds <= 0)
             throw new UnavailableException("Content is unavailable.");
 
-        return issued;
+        // آدرس نسبی، مبدأ قابل‌دسترسی دستگاه را حفظ می‌کند؛ مسیر و query امضاشده تغییر نمی‌کنند.
+        return issued with
+        {
+            Playlist = issued.Playlist.Replace(
+                $"{playbackSettings.Authority}{playbackSettings.PathPrefix}/audio/",
+                $"{playbackSettings.PathPrefix}/audio/",
+                StringComparison.Ordinal)
+        };
     }
 
     public Task<OpenedSegment> OpenSegmentAsync(Guid voiceId, string relativePath, CancellationToken cancellationToken) =>

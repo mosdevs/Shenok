@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api, messageFor } from '../api/client';
 import type { PageCard } from '../api/types';
 import {
@@ -7,11 +7,12 @@ import {
   EmptyNotice,
   Field,
   InlineMessage,
-  PageArt,
   SectionTitle,
 } from '../components/ui';
 import { PageCardRow } from '../components/home/ListRows';
 import { theme } from '../theme';
+import { searchTestPages } from '../demo/catalog';
+import { DemoSearchResults } from '../demo/DemoPages';
 
 type SortOption = { value: string; label: string };
 
@@ -23,9 +24,11 @@ const SORT_OPTIONS: SortOption[] = [
 
 export function SearchScreen({
   onOpenPage,
+  onOpenDemoPage,
   initialQuery = '',
 }: {
   onOpenPage: (id: string) => void;
+  onOpenDemoPage?: (id: string) => void;
   initialQuery?: string;
 }) {
   const [query, setQuery] = useState(initialQuery);
@@ -34,28 +37,36 @@ export function SearchScreen({
   const [pages, setPages] = useState<PageCard[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const samples = onOpenDemoPage ? searchTestPages(query) : [];
 
-  const runSearch = useCallback((value: string) => {
+  useEffect(() => {
+    let active = true;
+    const year = publicationYear.trim().replace(/[۰-۹٠-٩]/g, (digit) => {
+      const code = digit.charCodeAt(0);
+      return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+    });
+    if (year && (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2100)) {
+      setPages([]);
+      setLoading(false);
+      setError('سال انتشار میلادی را بین ۱۹۰۰ تا ۲۱۰۰ وارد کنید.');
+      return;
+    }
     setLoading(true);
     setError('');
+    setPages([]);
     const timer = setTimeout(() => {
       api
         .listPages(
-          value.trim() || undefined,
+          query.trim() || undefined,
           sort,
-          publicationYear ? Number(publicationYear) : undefined,
+          year ? Number(year) : undefined,
         )
-        .then(setPages)
-        .catch((e) => setError(messageFor(e)))
-        .finally(() => setLoading(false));
-    }, value ? 300 : 0);
-    return () => clearTimeout(timer);
-  }, [sort, publicationYear]);
-
-  useEffect(() => {
-    const cancel = runSearch(query);
-    return () => cancel();
-  }, [query, runSearch]);
+        .then((result) => { if (active) setPages(result); })
+        .catch((e) => { if (active) setError(messageFor(e)); })
+        .finally(() => { if (active) setLoading(false); });
+    }, query ? 300 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [query, sort, publicationYear]);
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
@@ -63,16 +74,16 @@ export function SearchScreen({
       <Field label="جست‌وجو" value={query} onChangeText={setQuery} placeholder="نام پادکست یا توضیحات را بنویسید" returnKeyType="search" />
 
       <View style={styles.filterRow}>
-        <Field label="مرتب‌سازی" value={sort} onChangeText={setSort} placeholder="انتخاب کنید" editable={false} />
-        <Field label="سال انتشار" value={publicationYear} onChangeText={setPublicationYear} placeholder="مثلاً 1400" keyboardType="numeric" />
+        <View style={styles.filterField}><Field label="مرتب‌سازی" value={SORT_OPTIONS.find((option) => option.value === sort)?.label ?? ''} onChangeText={() => {}} placeholder="انتخاب کنید" editable={false} /></View>
+        <View style={styles.filterField}><Field label="سال انتشار (میلادی)" value={publicationYear} onChangeText={setPublicationYear} placeholder="مثلاً ۲۰۲۶" keyboardType="numeric" /></View>
       </View>
 
       <View style={styles.chipRow}>
         {SORT_OPTIONS.map((option) => (
-          <Pressable key={option.value} onPress={() => setSort(option.value)}>
+          <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: sort === option.value }} onPress={() => setSort(option.value)} style={styles.sortButton}>
             <Badge
-              color={sort === option.value ? theme.colors.coral : theme.colors.surfaceSoft}
-              textColor={sort === option.value ? theme.colors.white : theme.colors.ink}
+              color={sort === option.value ? theme.colors.tealDeep : theme.colors.tealTint}
+              textColor={sort === option.value ? theme.colors.onTeal : theme.colors.tealDeep}
               style={styles.chip}
             >
               {option.label}
@@ -81,7 +92,9 @@ export function SearchScreen({
         ))}
       </View>
 
-      <InlineMessage message="این جست‌وجو در نام و توضیحات صفحات منتشرشده جست‌وجو می‌کند؛ برای مرور موضوع‌ها از صفحه کاوش استفاده کنید." />
+      {onOpenDemoPage && samples.length > 0 ? <DemoSearchResults pages={samples} onOpenPage={onOpenDemoPage} /> : null}
+      <SectionTitle title="صفحه‌های منتشرشده" />
+      <InlineMessage message="این بخش در نام و توضیحات صفحه‌های منتشرشده در سرور جست‌وجو می‌کند." />
       {loading ? <ActivityIndicator color={theme.colors.coral} style={{ marginTop: 24 }} /> : null}
       {error ? <InlineMessage message={error} error /> : null}
       {!loading && !pages.length && !error ? <EmptyNotice title="نتیجه‌ای پیدا نشد" detail="نام دیگری را جست‌وجو کنید." /> : null}
@@ -91,16 +104,18 @@ export function SearchScreen({
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
   filterRow: {
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     gap: 10,
     marginTop: 16,
     marginBottom: 12,
   },
+  filterField: { flex: 1, minWidth: 0 },
+  sortButton: { minHeight: 44, justifyContent: 'center' },
   chipRow: {
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     gap: 8,
     marginBottom: 16,

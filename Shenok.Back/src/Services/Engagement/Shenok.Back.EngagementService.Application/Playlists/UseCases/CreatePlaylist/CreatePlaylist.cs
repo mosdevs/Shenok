@@ -7,7 +7,7 @@ using Shenok.Back.EngagementService.Domain.Repositories;
 
 namespace Shenok.Back.EngagementService.Application.Playlists.UseCases.CreatePlaylist;
 
-public sealed record CreatePlaylistResponse(PlaylistId PlaylistId);
+public sealed record CreatePlaylistResponse(Guid PlaylistId);
 
 public sealed class CreatePlaylistValidator : AbstractValidator<CreatePlaylistRequest>
 {
@@ -27,6 +27,6 @@ public sealed class CreatePlaylistUseCase(IPlaylistRepository playlists, IUnitOf
         var playlist = Playlist.Create(request.UserId, request.Name, request.VoiceIds);
         await playlists.AddAsync(playlist, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new CreatePlaylistResponse(playlist.Id);
+        return new CreatePlaylistResponse(playlist.Id.Value);
     }
 }

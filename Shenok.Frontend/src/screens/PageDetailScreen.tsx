@@ -51,8 +51,7 @@ export function PageDetailScreen({ pageId, onBack, onPlay, onAddToPlaylist, onRe
   if (!detail) {
     return <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
       <ScreenHeader title="صفحه پادکست" onBack={onBack} />
-      <View style={styles.loadingContainer}><ActivityIndicator color={theme.colors.coral} /><Text style={styles.loadingLabel}>در بارگذاری صفحه…</Text></View>
-      {error ? <InlineMessage message={error} error /> : null}
+      <AsyncState loading={busy || !error} error={error} onRetry={load} />
     </ScrollView>;
   }
 
@@ -79,12 +78,12 @@ export function PageDetailScreen({ pageId, onBack, onPlay, onAddToPlaylist, onRe
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
   loadingContainer: { alignItems: 'center', paddingVertical: 24, gap: 10 },
-  loadingLabel: { color: theme.colors.muted, fontSize: 13, textAlign: 'center' },
-  detailHero: { alignItems: 'center', paddingVertical: 23, backgroundColor: theme.colors.surface },
-  detailTitle: { color: theme.colors.ink, fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 14, lineHeight: 31 },
-  detailMeta: { color: theme.colors.muted, fontSize: 13, marginTop: 7 },
+  loadingLabel: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center' },
+  detailHero: { alignItems: 'center', paddingVertical: 23, backgroundColor: theme.colors.tealDeep, borderColor: theme.colors.tealDeep },
+  detailTitle: { color: theme.colors.onTeal, fontSize: 22, fontFamily: theme.fontBold, textAlign: 'center', marginTop: 14, lineHeight: 31 },
+  detailMeta: { color: theme.colors.tealTint, fontFamily: theme.fontRegular, fontSize: 13, marginTop: 7 },
   inlineActions: { flexDirection: 'row-reverse', gap: 9, alignItems: 'center', width: '100%', marginTop: 15 },
 });

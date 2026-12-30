@@ -33,3 +33,14 @@ ErrorLog.txt
 .tools/
 .expo/
 graphify-out/
+
+# Local verification artifacts
+things/npm-cache/
+things/expo-export/
+things/qa/
+things/test-content/export/
+things/test-content/qa/
+things/test-content/tools/
+things/library-refresh/export/
+things/library-refresh/qa/
+things/library-refresh/before/

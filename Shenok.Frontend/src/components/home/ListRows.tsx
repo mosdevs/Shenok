@@ -17,11 +17,11 @@ export function formatTime(seconds: number): string {
 export const PageCardRow = React.memo(function PageCardRow({ page, onOpenPage }: { page: PageCard; onOpenPage: (id: string) => void }) {
   const onPress = React.useCallback(() => onOpenPage(page.id), [page.id, onOpenPage]);
   return (
-    <ListItem onPress={onPress} accessibilityLabel={`باز کردن ${page.title}`}>
+    <ListItem onPress={onPress} style={styles.pageRow} accessibilityLabel={`باز کردن ${page.title}`}>
       <PageArt cover={page.cover} title={page.title} size={74} />
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={2}>{page.title}</Text>
-        <Text style={styles.rowMeta}>{persianNumber(page.subscriberCount)} همراه</Text>
+        <Text style={styles.rowMeta}>{page.unavailable ? 'برای مشاهده، دسترسی صفحه را بررسی کنید' : `${persianNumber(page.subscriberCount)} همراه`}</Text>
       </View>
       <Text style={styles.rowArrow}>‹</Text>
     </ListItem>
@@ -56,13 +56,14 @@ function PressableRegion({ onPress, children }: { onPress: () => void; children:
 }
 
 const styles = StyleSheet.create({
+  pageRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.line },
   rowText: { flex: 1 },
-  rowTitle: { color: theme.colors.ink, fontSize: 15, fontWeight: '800', textAlign: 'right' },
-  rowMeta: { color: theme.colors.muted, fontSize: 12, textAlign: 'right', marginTop: 5, lineHeight: 18 },
-  rowArrow: { color: theme.colors.muted, fontSize: 26, paddingHorizontal: 3 },
-  voiceListItem: { padding: 12, marginBottom: 10 },
-  pressable: { flexDirection: 'row-reverse', alignItems: 'center', gap: 11 },
-  voiceActions: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 9, paddingTop: 9, borderTopWidth: 1, borderTopColor: '#F1E9E6' },
-  playInline: { color: theme.colors.coral, fontSize: 17, fontWeight: '800', paddingHorizontal: 5 },
-  link: { color: theme.colors.teal, fontWeight: '800', fontSize: 13, textAlign: 'right', marginTop: 8 },
+  rowTitle: { color: theme.colors.ink, fontSize: 15, lineHeight: 26, fontFamily: theme.fontBold, textAlign: 'right' },
+  rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', marginTop: 5, lineHeight: 22 },
+  rowArrow: { color: theme.colors.teal, fontFamily: theme.fontRegular, fontSize: 26, paddingHorizontal: 8 },
+  voiceListItem: { padding: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.line },
+  pressable: { flexDirection: 'row-reverse', alignItems: 'center', minHeight: 44, gap: 11, flexShrink: 1 },
+  voiceActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginTop: 9, paddingTop: 9, borderTopWidth: 1, borderTopColor: theme.colors.line },
+  playInline: { color: theme.colors.coral, fontSize: 17, fontFamily: theme.fontBold, padding: 10, borderRadius: theme.radius.pill, backgroundColor: theme.colors.coralTint },
+  link: { color: theme.colors.teal, fontFamily: theme.fontBold, fontSize: 13, textAlign: 'right', marginTop: 8 },
 });

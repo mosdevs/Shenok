@@ -122,10 +122,10 @@ internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngag
     }
 
     public Task UpdatePlaylistAsync(Guid userId, Guid playlistId, string name, CancellationToken cancellationToken) =>
-        Downstream.PostAsync(Client(), $"playlists/{playlistId:D}", new RenamePlaylistBody(name), "Engagement", cancellationToken);
+        Downstream.PutAsync(Client(), $"playlists/{playlistId:D}", new RenamePlaylistBody(name), "Engagement", cancellationToken);
 
     public Task ReplacePlaylistVoicesAsync(Guid userId, Guid playlistId, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken) =>
-        Downstream.PostAsync(Client(), $"playlists/{playlistId:D}/voices", new ReplacePlaylistVoicesBody(voiceIds), "Engagement", cancellationToken);
+        Downstream.PutAsync(Client(), $"playlists/{playlistId:D}/voices", new ReplacePlaylistVoicesBody(voiceIds), "Engagement", cancellationToken);
 
     public Task DeletePlaylistAsync(Guid userId, Guid playlistId, CancellationToken cancellationToken) =>
         Downstream.DeleteAsync(Client(), $"playlists/{playlistId:D}", "Engagement", cancellationToken);

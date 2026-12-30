@@ -21,6 +21,7 @@ export type PageCard = {
   title: string;
   cover: string | null;
   subscriberCount: number;
+  unavailable?: boolean;
 };
 
 // Discovery endpoints return Content's pageId/coverImageUrl fields. Keep this

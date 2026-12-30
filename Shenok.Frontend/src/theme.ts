@@ -1,9 +1,7 @@
 import { astryxDesign, font } from './design-system/tokens';
 
 // AstryxDesign theme — the single source of visual truth for Shenok.
-// Color names and values match the shipped Stitch-inspired design so the
-// current look is preserved; new tokens (onPrimary, tealDeep, errorTint,
-// type scale, elevation presets, motion) formalize it system-wide.
+// All screens resolve the same Persian typography and semantic palette.
 export const theme = {
   name: astryxDesign.name,
   version: astryxDesign.version,
@@ -25,7 +23,7 @@ export const theme = {
     // Lines
     line: astryxDesign.colors.line,
 
-    // Brand (shipped palette, unchanged)
+    // Brand
     coral: astryxDesign.colors.coral,
     coralDeep: astryxDesign.colors.coralDeep,
     coralTint: astryxDesign.colors.coralTint,

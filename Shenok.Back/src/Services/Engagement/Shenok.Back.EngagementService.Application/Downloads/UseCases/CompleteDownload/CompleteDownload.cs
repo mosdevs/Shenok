@@ -8,7 +8,7 @@ using Shenok.Back.EngagementService.Domain.Repositories;
 
 namespace Shenok.Back.EngagementService.Application.Downloads.UseCases.CompleteDownload;
 
-public sealed record DownloadItem(DownloadId Id, Guid VoiceId, string? Title, string Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
+public sealed record DownloadItem(Guid Id, Guid VoiceId, string? Title, string Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
 
 public sealed class CompleteDownloadValidator : AbstractValidator<CompleteDownloadRequest>
 {
@@ -31,6 +31,6 @@ public sealed class CompleteDownloadUseCase(IDownloadRepository downloads, IUnit
         download.Complete();
         await downloads.UpdateAsync(download, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new DownloadItem(download.Id, download.VoiceId, null, download.Status, download.RequestedAt, download.CompletedAt);
+        return new DownloadItem(download.Id.Value, download.VoiceId, null, download.Status, download.RequestedAt, download.CompletedAt);
     }
 }

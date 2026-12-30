@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon, type AppIconName } from './AppIcon';
 import { theme } from '../theme';
@@ -25,6 +25,7 @@ const rightItems: readonly DockItem[] = [
 
 export function BottomDock({ active, onSelect, onScan }: BottomDockProps) {
   const insets = useSafeAreaInsets();
+  const compact = useWindowDimensions().width < 360;
   const renderItem = (item: DockItem) => {
     const selected = active === item.key;
     return <Pressable
@@ -32,11 +33,12 @@ export function BottomDock({ active, onSelect, onScan }: BottomDockProps) {
       accessibilityRole="tab"
       accessibilityLabel={item.label}
       accessibilityState={{ selected }}
+      aria-selected={selected}
       onPress={() => onSelect(item.key)}
-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.item, selected && styles.activeItem, pressed && styles.pressed]}
     >
-      <AppIcon name={item.icon} size={23} color={selected ? theme.colors.coral : theme.colors.muted} filled={selected && item.key === 'home'} />
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.35} style={[styles.label, selected && styles.activeLabel]}>{item.label}</Text>
+      <AppIcon name={item.icon} size={23} color={selected ? theme.colors.tealDeep : theme.colors.onTeal} filled={selected && item.key === 'home'} />
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.35} style={[styles.label, selected && styles.activeLabel]}>{compact && item.key === 'library' ? 'کتابخانه' : item.label}</Text>
     </Pressable>;
   };
 
@@ -58,13 +60,14 @@ export function BottomDock({ active, onSelect, onScan }: BottomDockProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { width: '100%', paddingHorizontal: 20, paddingTop: 20, backgroundColor: theme.colors.background },
-  dock: { width: '100%', maxWidth: 540, alignSelf: 'center', height: 76, flexDirection: 'row', ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }), alignItems: 'center', paddingHorizontal: 8, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.96)', shadowColor: '#462314', shadowOpacity: 0.09, shadowRadius: 22, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
-  item: { flex: 1, minWidth: 44, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 24 },
-  label: { fontFamily: 'Vazirmatn', fontSize: 10, lineHeight: 18, textAlign: 'center', color: theme.colors.muted },
-  activeLabel: { fontFamily: 'VazirmatnBold', color: theme.colors.coralDeep },
+  container: { width: '100%', paddingHorizontal: theme.spacing.page, paddingTop: 16, backgroundColor: theme.colors.background },
+  dock: { width: '100%', maxWidth: 540, alignSelf: 'center', height: theme.layout.dockHeight, flexDirection: 'row', ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }), alignItems: 'center', paddingHorizontal: 8, borderRadius: 40, backgroundColor: theme.colors.tealDeep, borderWidth: 1, borderColor: theme.colors.teal, ...theme.elevation.md },
+  item: { flex: 1, minWidth: 44, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 24 },
+  activeItem: { backgroundColor: theme.colors.tealTint },
+  label: { fontFamily: theme.fontRegular, fontSize: 11, lineHeight: 19, textAlign: 'center', color: theme.colors.onTeal },
+  activeLabel: { fontFamily: theme.fontBold, color: theme.colors.tealDeep },
   scanSlot: { width: 72, alignItems: 'center', justifyContent: 'center' },
-  scan: { width: 64, height: 64, transform: [{ translateY: -18 }], alignItems: 'center', justifyContent: 'center', borderRadius: 32, backgroundColor: theme.colors.coral, shadowColor: theme.colors.coral, shadowOpacity: 0.34, shadowRadius: 15, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
-  pressed: { opacity: 0.65, backgroundColor: theme.colors.surfaceSoft },
+  scan: { width: 64, height: 64, transform: [{ translateY: -18 }], alignItems: 'center', justifyContent: 'center', borderRadius: 32, backgroundColor: theme.colors.coral, borderWidth: 4, borderColor: theme.colors.background, ...theme.elevation.md },
+  pressed: { opacity: 0.75 },
   scanPressed: { opacity: 0.85, transform: [{ translateY: -18 }, { scale: 0.94 }] },
 });

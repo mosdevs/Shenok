@@ -1,0 +1,236 @@
+<title>Shenok Frontend Bug Report</title>
+<meta name="claude:search" content="A comprehensive bug report for the Shenok mobile frontend (React Native/Expo) and its connection to the .NET 10 Gateway backend. It covers missing backend routes (/home/feed, /categories), the broken /refresh-after-token-expiry auth flow, playlist GUID-as-title UI mismatch, playback notice/storePath contract mismatch, gallery permission bug, dev-only CORS, scan idempotency, missing upload size pre-check, duplicated code, redundant api.me() calls, and silent secure-store failures. Written for the project owner to triage before fixing.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  :root {
+    --bg: #0f1014;
+    --panel: #171921;
+    --fg: #e8eaf0;
+    --muted: #9aa0ad;
+    --accent: #c06cff;
+    --accent-soft: rgba(192, 108, 255, 0.14);
+    --danger: #ff6b6b;
+    --danger-soft: rgba(255, 107, 107, 0.12);
+    --warning: #f5a623;
+    --warning-soft: rgba(245, 166, 35, 0.12);
+    --ok: #34c7a1;
+    --ok-soft: rgba(52, 199, 161, 0.12);
+    --line: #2a2d36;
+    --ink: #11131b;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0f1014; --panel: #171921; --fg: #e8eaf0; --muted: #9aa0ad; --accent: #c06cff; --accent-soft: rgba(192, 108, 255, 0.14); --danger: #ff6b6b; --danger-soft: rgba(255, 107, 107, 0.12); --warning: #f5a623; --warning-soft: rgba(245, 166, 35, 0.12); --ok: #34c7a1; --ok-soft: rgba(52, 199, 161, 0.12); --line: #2a2d36; color-scheme: dark } }
+  :root[data-theme="dark"] { --bg: #0f1014; --panel: #171921; --fg: #e8eaf0; --muted: #9aa0ad; --accent: #c06cff; --accent-soft: rgba(192, 108, 255, 0.14); --danger: #ff6b6b; --danger-soft: rgba(255, 107, 107, 0.12); --warning: #f5a623; --warning-soft: rgba(245, 166, 35, 0.12); --ok: #34c7a1; --ok-soft: rgba(52, 199, 161, 0.12); --line: #2a2d36; color-scheme: dark }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #f5f3f7; --panel: #ffffff; --fg: #1d1e25; --muted: #6b6f7c; --accent: #7d4fd8; --accent-soft: rgba(125, 79, 216, 0.14); --danger: #d64a4a; --danger-soft: rgba(214, 74, 74, 0.12); --warning: #c88400; --warning-soft: rgba(200, 132, 0, 0.12); --ok: #2a9d6f; --ok-soft: rgba(42, 157, 111, 0.12); --line: #e2e4ea; color-scheme: light } }
+  :root[data-theme="light"] { --bg: #f5f3f7; --panel: #ffffff; --fg: #1d1e25; --muted: #6b6f7c; --accent: #7d4fd8; --accent-soft: rgba(125, 79, 216, 0.14); --danger: #d64a4a; --danger-soft: rgba(214, 74, 74, 0.12); --warning: #c88400; --warning-soft: rgba(200, 132, 0, 0.12); --ok: #2a9d6f; --ok-soft: rgba(42, 157, 111, 0.12); --line: #e2e4ea; color-scheme: light }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 26px;
+    min-height: 100%;
+    color-scheme: var(--color-scheme, light);
+  }
+  a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  h1 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; letter-spacing: -0.01em; margin: 0 0 4px 0; text-wrap: balance; }
+  h2 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 19px; letter-spacing: -0.01em; margin: 30px 0 10px 0; color: var(--fg); }
+  h3 { font-size: 15px; margin: 18px 0 6px 0; color: var(--accent); }
+  p { margin: 0 0 10px 0; }
+  ul, ol { margin: 6px 0 12px 0; padding-right: 18px; }
+  li { margin-bottom: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: var(--panel); color: var(--accent); padding: 1px 6px; border-radius: 6px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 10px 0; }
+
+  .header { border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 24px; }
+  .kicker { color: var(--muted); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .summary { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 24px; }
+  .summary .row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+  .stat { flex: 1 1 130px; }
+  .stat .big { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 700; color: var(--fg); }
+  .stat .label { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-right: 6px; margin-bottom: 6px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .badge.critical { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(255,107,107,0.35); }
+  .badge.high { background: var(--warning-soft); color: var(--warning); border: 1px solid rgba(245,166,35,0.35); }
+  .badge.medium { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(192,108,255,0.35); }
+  .badge.low { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+
+  .issue { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  .issue.critical { border-left-color: var(--danger); }
+  .issue.high { border-left-color: var(--warning); }
+  .issue.medium { border-left-color: var(--accent); }
+  .issue.low { border-left-color: var(--line); }
+  .issue-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .issue-title { font-weight: 700; font-size: 15.5px; }
+  .issue-meta { color: var(--muted); font-size: 12px; }
+  .issue-body p { margin-bottom: 8px; }
+  .issue-body ul { margin-top: 4px; }
+  .loc { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); background: #0c0d12; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; margin-top: 6px; display: inline-block; }
+  .loc .file { color: var(--accent); font-weight: 700; }
+  .footer { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 480px) {
+    h1 { font-size: 22px; }
+    body { padding-block: 20px; }
+  }
+</style>
+<body>
+  <div class="header">
+    <div class="kicker">Shenok &middot; Frontend code review</div>
+    <h1>Frontend bugs and backend contract mismatches</h1>
+    <div class="summary">
+      <div class="row">
+        <div class="stat"><div class="big">13</div><div class="label">Findings</div></div>
+        <div class="stat"><div class="big">3</div><div class="label">Critical (auth/data integrity)</div></div>
+        <div class="stat"><div class="big">4</div><div class="label">High (broken screens)</div></div>
+        <div class="stat"><div class="big">6</div><div class="label">Medium & low (UX/contract)</div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Severity key</h2>
+  <span class="badge critical">Critical</span>
+  <span class="badge high">High</span>
+  <span class="badge medium">Medium</span>
+  <span class="badge low">Low</span>
+  <p style="margin-top:8px">All typechecks pass (<code>npx tsc --noEmit</code>: 0 errors), so these are runtime and contract bugs, not type errors. The app typechecks cleanly even though several screens call routes that do not exist on the backend.</p>
+
+  <h2>1. Missing backend routes — /home/feed and /categories do not exist</h2>
+  <div class="issue critical">
+    <div class="issue-head"><span class="issue-title">Home feed and category screens call routes the Gateway does not serve</span><span class="issue-meta">Critical</span></div>
+    <div class="issue-body">
+      <p>The frontend calls <code>GET /home/feed</code> and <code>GET /categories</code>, but the Gateway defines no <code>HomeController</code> or <code>CategoriesController</code>. The only routes present are <code>/pages</code> family, /scans, /voices/*, /waveforms, /playlists, /favorites, /downloads, /store/products, /library/following, and auth routes.</p>
+      <p><strong>Affected screens:</strong> <code>HomeScreen</code> (<code>getHomeFeed()</code>), <code>FeedSectionScreen</code> (<code>CatalogCategoryPages</code> calling <code>getHomeFeed</code>), <code>CategoryScreen</code> live mode (<code>listCategoryPages</code> works only if the route exists), and <code>FiltersScreen</code> (<code>listCategories</code>).</p>
+      <p><strong>Behavior:</strong> <code>HomeScreen</code> catches the 404 and falls back to legacy <code>/pages</code> — degraded but functional. <code>FeedSectionScreen</code> surfaces a hard error: "The requested feed section is unavailable." <code>FiltersScreen</code> catches and falls back to static editorial categories — works, but never shows real backend categories.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/api/client.ts:231-233</span> getHomeFeed / listCategories definitions · <span class="file">src/screens/HomeScreen.tsx:47,59</span> · <span class="file">src/screens/FiltersScreen.tsx:22</span> · <span class="file">src/components/home/CatalogCategoryPages.tsx:47-49</span></span></p>
+    </div>
+  </div>
+
+  <h2>2. /refresh is unreachable after the access token expires</h2>
+  <div class="issue critical">
+    <div class="issue-head"><span class="issue-title">Authentication Gateway requires a valid verified token to call /refresh, but /refresh is the only way to get a new one</span><span class="issue-meta">Critical</span></div>
+    <div class="issue-body">
+      <p><code>GatewayAuthentication.cs</code> sets both the DefaultPolicy and FallbackPolicy to <code>verified</code>, which requires a valid, verified access token. <code>client.ts refreshTokens()</code> sends <code>Authorization: Bearer {accessToken}</code> to <code>POST /refresh</code>. If the access token has expired, the Gateway rejects the refresh request with 401 before it ever reaches the refresh logic. The client then calls <code>clearSession()</code> and the user is forced to log in again.</p>
+      <p><code>expiryIsNear()</code> (<code>client.ts:286</code>) exists but is never used for proactive refresh, so there is no mitigation. This is documented in <code>FrontEndInstructions.md §3</code> as a known limitation, but it is still a real auth bug that locks users out on every token expiry.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/api/client.ts:152-173,197-200</span> refreshTokens / request 401 handling · <span class="file">src/api/client.ts:286-288</span> unused expiryIsNear</span></p>
+    </div>
+  </div>
+
+  <h2>3. Playlist voices render as raw GUIDs</h2>
+  <div class="issue high">
+    <div class="issue-head"><span class="issue-title">PlaylistScreen displays voice ID strings instead of voice titles</span><span class="issue-meta">High</span></div>
+    <div class="issue-body">
+      <p><code>types.ts</code> types <code>PlaylistDetail.voices</code> as <code>string[]</code>, and the comment admits the Gateway returns voice id strings. <code>PlaylistScreen.tsx:45</code> maps each <code>voiceId</code> straight into <code>PageArt title={voiceId}</code> and <code>&lt;Text&gt;{voiceId}&lt;/Text&gt;</code>, so the user sees raw GUIDs like <code>550e8400-e29b-41d4-a716-446655440000</code> instead of voice titles. Playback still works (<code>onPlay(voiceId, voiceId)</code> passes the id through), but the list is unusable as a catalog.</p>
+      <p><strong>Fix direction:</strong> either enrich <code>PlaylistDetail.voices</code> to voice summary objects (id + title) or look up each voice title via <code>api.getPage</code>/<code>api.getVoice</code> before rendering.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/api/types.ts:82</span> PlaylistDetail.voices · <span class="file">src/screens/PlaylistScreen.tsx:45</span> render</span></p>
+    </div>
+  </div>
+
+  <h2>4. playback.notice / playback.storePath are always undefined</h2>
+  <div class="issue high">
+    <div class="issue-head"><span class="issue-title">Frontend reads playback fields the backend never returns</span><span class="issue-meta">High</span></div>
+    <div class="issue-body">
+      <p><code>types.ts</code> gives <code>Playback</code> optional <code>notice?: string</code> and <code>storePath?: string</code>. <code>MainApp.tsx:71-73</code> and <code>PlayerScreen.tsx:103</code> read them to show a notice card and a "view store status" button. But the backend <code>StartPlaybackResponse</code> record is <code>(AudioUrl, Duration, ExpiresUnixSeconds)</code> — there are no <code>notice</code> or <code>storePath</code> fields. They are always undefined, so the notice card and store button are dead UI backed by nothing.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/api/types.ts:66-67</span> Playback type · <span class="file">src/screens/MainApp.tsx:71-73</span> · <span class="file">src/screens/PlayerScreen.tsx:16-17,103</span></span></p>
+    </div>
+  </div>
+
+  <h2>5. Gallery permission bug in ScanScreen</h2>
+  <div class="issue high">
+    <div class="issue-head"><span class="issue-title">pickFromGallery requests camera permission, not media-library permission</span><span class="issue-meta">High</span></div>
+    <div class="issue-body">
+      <p><code>ScanScreen.pickFromGallery</code> calls <code>ImagePicker.requestCameraPermissionsAsync()</code> (<code>ScanScreen.tsx:71</code>) before opening the image library. Gallery access requires <code>requestMediaLibraryPermissionsAsync()</code>. On iOS and modern Android the camera permission grant does not authorize photo-library reads, so picking an image from the gallery can fail or silently return nothing, while the user sees a confusing "camera access required" message.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/screens/ScanScreen.tsx:68-81</span> pickFromGallery</span></p>
+    </div>
+  </div>
+
+  <h2>6. CORS is development-only</h2>
+  <div class="issue high">
+    <div class="issue-head"><span class="issue-title">UseCors("ExpoWebDev") is gated on IsDevelopment(), so a production web build on another origin is blocked</span><span class="issue-meta">High</span></div>
+    <div class="issue-body">
+      <p><code>GatewayHost.cs</code> only applies the <code>ExpoWebDev</code> CORS policy when <code>IsDevelopment()</code> is true. A production browser deployment served from a different origin than the API will be blocked by the browser's CORS check. This is noted in <code>FrontEndInstructions.md §2 rule 8</code> and <code>§6</code> but remains unimplemented.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/Gateway/Shenok.Back.Gateway.Api/GatewayHost.cs</span> CORS registration</span></p>
+    </div>
+  </div>
+
+  <h2>7. Scan idempotency is not used on client retries</h2>
+  <div class="issue medium">
+    <div class="issue-head"><span class="issue-title">A fresh scanId is generated on every capture, so server-side idempotency buys nothing</span><span class="issue-meta">Medium</span></div>
+    <div class="issue-body">
+      <p>The backend supports scan <code>scanId</code> idempotency (no double unlock on resubmission), but <code>scanAsset</code> calls <code>makeClientId()</code> on every attempt (<code>ScanScreen.tsx:49</code>), producing a brand-new id each time. A retried scan is treated as a brand-new scan by the server, so the idempotency guard never protects a client retry.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/screens/ScanScreen.tsx:44-57</span> scanAsset · <span class="file">src/api/client.ts:290</span> makeClientId</span></p>
+    </div>
+  </div>
+
+  <h2>8. No upload size pre-check before scan upload</h2>
+  <div class="issue medium">
+    <div class="issue-head"><span class="issue-title">Images are uploaded without validating the 8 MiB backend limit</span><span class="issue-meta">Medium</span></div>
+    <div class="issue-body">
+      <p>The backend rejects scan images over 8 MiB with a 413 field problem. The frontend does not check file size before calling <code>api.scan()</code>, so users on high-resolution cameras waste a round trip and get an error only after upload. <code>messageFor</code> surfaces the field problem, but prevention is better.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/screens/ScanScreen.tsx:44-57</span> scanAsset · <span class="file">src/api/client.ts:278-284</span> messageFor</span></p>
+    </div>
+  </div>
+
+  <h2>9. Duplicated code</h2>
+  <div class="issue medium">
+    <div class="issue-head"><span class="issue-title">toCategoryTile and messageFor are each defined twice</span><span class="issue-meta">Medium</span></div>
+    <div class="issue-body">
+      <p><code>toCategoryTile</code> is duplicated verbatim in <code>HomeScreen.tsx</code> and <code>FiltersScreen.tsx</code>. <code>messageFor</code> is duplicated in <code>client.ts:278</code> and <code>AuthScreen.tsx</code>. Divergent edits are likely to silently change behavior in only one place.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/screens/HomeScreen.tsx</span> and <span class="file">src/screens/FiltersScreen.tsx:10-14</span> · <span class="file">src/api/client.ts:278-284</span> and <span class="file">src/screens/AuthScreen.tsx</span></span></p>
+    </div>
+  </div>
+
+  <h2>10. Redundant double api.me() call</h2>
+  <div class="issue low">
+    <div class="issue-head"><span class="issue-title">MainApp and ProfileScreen each call api.me() on mount</span><span class="issue-meta">Low</span></div>
+    <div class="issue-body">
+      <p><code>MainApp.tsx</code> calls <code>api.me()</code> in a <code>useEffect([])</code>, and <code>ProfileScreen</code> calls it again in its own <code>useEffect([])</code>. Harmless but redundant — an extra network hit on every app open.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/screens/MainApp.tsx</span> useEffect · <span class="file">src/screens/ProfileScreen.tsx</span> useEffect</span></p>
+    </div>
+  </div>
+
+  <h2>11. Secure store failures are silently swallowed</h2>
+  <div class="issue low">
+    <div class="issue-head"><span class="issue-title">lastStorageError is tracked but never shown to the user</span><span class="issue-meta">Low</span></div>
+    <div class="issue-body">
+      <p>When <code>expo-secure-store</code> is unavailable (no lock screen on Android, no passcode/restricted keychain on iOS), tokens remain in memory for the session but do not survive restart. <code>lastStorageError</code> is captured but never rendered in any screen, so the user has no explanation for being logged out after closing the app.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/api/client.ts:46,89,106,125</span> lastStorageError · saveSession/clearSession catch blocks</span></p>
+    </div>
+  </div>
+
+  <h2>12. Favorite check compares page-scoped favorites by raw id</h2>
+  <div class="issue low">
+    <div class="issue-head"><span class="issue-title">PageDetailScreen checks favorite membership against pageId across all favorites</span><span class="issue-meta">Low</span></div>
+    <div class="issue-body">
+      <p><code>PageDetailScreen.tsx:29</code> checks <code>favorites.some((item) => item.id === pageId)</code>. If favorites are page-scoped this works by accident, but if the backend ever returns mixed favorite types the check would false-positive. Not currently a crash, but fragile.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/screens/PageDetailScreen.tsx:28-29</span></span></p>
+    </div>
+  </div>
+
+  <h2>13. Store screen: available is hardcoded false</h2>
+  <div class="issue low">
+    <div class="issue-head"><span class="issue-title">StoreScreen shows "purchase not supported by backend" regardless of the real response</span><span class="issue-meta">Low</span></div>
+    <div class="issue-body">
+      <p><code>StoreScreen.tsx:23</code> renders <code>{product.available ? 'در دسترس' : 'هنوز فعال نشده'}</code>, but <code>api.getStoreProduct</code> always constructs <code>{ pageId, title, available: false }</code> (<code>client.ts:262</code>), so the UI never reflects a real availability state. Backed by an inline message that purchase is unsupported anyway.</p>
+      <p><strong>Loc:</strong> <span class="loc"><span class="file">src/screens/StoreScreen.tsx</span> · <span class="file">src/api/client.ts:262</span></span></p>
+    </div>
+  </div>
+
+  <h2>Recommended triage order</h2>
+  <ol>
+    <li><strong>Critical — unblock first:</strong> Add <code>GET /home/feed</code> and <code>GET /categories</code> (or remove the frontend calls), and fix <code>/refresh</code> so it accepts an expired access token + refresh token (or move refresh to an anonymous/fallback policy). Without these, home/feed and auth recovery are broken.</li>
+    <li><strong>High — fix next:</strong> Playlist voice titles, playback notice/storePath fields, the gallery permission call, and production CORS.</li>
+    <li><strong>Medium — clean up:</strong> scan idempotency key reuse, upload size pre-check, deduplicate <code>toCategoryTile</code> and <code>messageFor</code>.</li>
+    <li><strong>Low — polish:</strong> single <code>api.me()</code>, surface <code>lastStorageError</code>, robust favorite membership, store availability.</li>
+  </ol>
+
+  <div class="footer">
+    Findings are verbatim observations from the Shenok repo (React Native/Expo SDK 58 frontend, .NET 10 Gateway backend). Typecheck passes with 0 errors, so every item above is a runtime or contract defect. No code was changed — this report is for triage only.
+  </div>
+</body>
+</html>

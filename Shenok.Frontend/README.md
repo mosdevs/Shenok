@@ -1,57 +1,79 @@
-# Shenok Mobile
+# شنوک — اجرای اپ با Expo
 
-React Native / Expo implementation of the Persian, RTL Shenok mobile design. The app follows the Stitch project at [Shenok Stitch](https://stitch.google.com/projects/7899993151646112928) and uses the API contract in `../FrontEndInstructions.md`.
+اپ فارسی و راست‌به‌چپ React Native به Gateway دات‌نت متصل می‌شود. نسخه‌های اصلی حفظ شده‌اند: Expo SDK 58، React Native 0.88.1 و React 19.3.
 
-## Run locally
+## راه‌اندازی بک‌اند
 
-1. Install the dependencies with `npm install`.
-2. Start the backend Aspire AppHost so the Gateway is listening on port 5080.
-3. Set `EXPO_PUBLIC_API_BASE_URL` for the target device. Android emulator default is `http://10.0.2.2:5080`; iOS simulator default is `http://localhost:5080`; a physical device needs the development machine's LAN address. See `.env.example`.
-4. Run `npm start`, then open the project in an Expo development build or Expo Go. Camera scanning, secure storage, and HLS behavior should be checked on a native device/simulator.
+Docker باید در حال اجرا باشد. SDK دات‌نت ۱۰ لازم است؛ در این رایانه در `/home/mos/.dotnet/dotnet` نصب است. از ریشهٔ مخزن:
 
-`android.usesCleartextTraffic` is enabled for local HTTP development. Use HTTPS and revisit that setting for production builds.
+```bash
+export PATH="/home/mos/.dotnet:$PATH"
+export DOTNET_ROOT=/home/mos/.dotnet
+cd Shenok.Back
+dotnet run --project src/AppHost/Shenok.Back.AppHost --launch-profile http
+```
 
-## Implemented flows
+AppHost پایگاه‌های داده، RabbitMQ، ذخیره‌سازی و سرویس‌ها را راه‌اندازی می‌کند. ساخت اولیهٔ تصویر Content به‌دلیل نصب FFmpeg زمان بیشتری می‌برد. Gateway روی پورت `5080` است؛ سلامت آن را در `http://localhost:5080/health` بررسی کنید. حساب آزمایشی موجود در `IdentityTestUserSeeder.cs` فقط برای محیط Development است.
 
-- Sign-in, registration, email/phone OTP confirmation, and secure session storage.
-- Published page discovery and title-only search, page details, follows, and page favorites.
-- Camera/gallery waveform scans and signed HLS playback, with playback progress and resume position reporting.
-- Following, favorites, playlists, download-request history, profile updates, password changes, and logout.
-- Limited creator tools for creating a page, uploading a voice, registering/revoking a waveform, and publishing. Existing creator drafts and packaging status cannot be fetched from the current backend.
+## راه‌اندازی فرانت‌اند
 
-## Stitch home screen
+در ترمینال دیگر:
 
-The home page follows the current **صفحه اصلی - شنوک** screen (`4e56356ce5044d7b965a51971cb7c66f`) imported through Stitch MCP on December 4, 2026. Original artwork and the licensed Vazirmatn regular/bold fonts are bundled locally; rendering does not require Google image or font URLs.
+```bash
+cd Shenok.Frontend
+npm ci
+npm run start:lan
+```
 
-- `src/screens/HomeScreen.tsx` owns discovery, refresh/error/empty states, preview sheets, and the sample audio preview/mini-player.
-- `src/components/home/HomeCards.tsx` provides reusable feature, category, topic, podcast, collection, and ranked-row components.
-- `src/components/home/CatalogCategoryPages.tsx` provides paginated category and feed-section sheets, preserving each section's server ordering when “View all” is selected.
-- `src/components/AppIcon.tsx` provides native SVG icons; `BottomDock.tsx` provides the floating navigation and scan action with safe-area spacing.
-- `src/content/editorial.ts` contains the explicitly labeled editorial previews from the design. They are separate from published backend Pages and do not claim playable episodes, ratings, or personal recommendations. Category tiles use the live taxonomy when available and otherwise browse this preview collection. The search bar searches actual published page names.
+کد QR ترمینال Expo را با Expo Go سازگار با SDK پروژه باز کنید، یا از development build استفاده کنید. گوشی و رایانه باید در یک شبکهٔ محلی باشند و پورت‌های `8081` و `5080` از گوشی قابل دسترسی باشند. آدرس API خودکار از میزبان Expo تشخیص داده می‌شود؛ در شبیه‌ساز اندروید، میزبان loopback به `10.0.2.2` تبدیل می‌شود.
 
-Published cards, follower counts, latest, popular, trending, and editor selections come from `GET /home/feed`. Nonpersonalized recommendation results are described as popular suggestions. Live categories use `GET /categories` and paginated `GET /categories/{id}/pages`. These Discovery cards use `pageId`/`coverImageUrl`, distinct from the legacy `/pages` contract. Only a missing discovery endpoint (404/501) falls back to `/pages`; its local follower ordering is labeled as limited to the received collection. Feed failures retain a visible retry state.
+برای تعیین آدرس دلخواه، `.env.example` را به `.env` کپی و فقط آدرس متناسب با دستگاه را فعال کنید:
 
-When demo content is enabled, the waveform card plays a real bundled synthetic soundscape, and its mini-player reflects actual playback progress. Opening the full player or leaving Home disposes the local preview.
+```dotenv
+EXPO_PUBLIC_API_BASE_URL=http://192.168.1.100:5080
+```
 
-The design's store shortcut is represented by the existing working search shortcut in the dock. Store product details remain accessible through the existing playback notice flow; checkout is not implemented by the backend. Notifications explain their unavailable state and link to the real library.
+IP نمونه را با IP رایانهٔ خود جایگزین کنید. برای اندروید شبیه‌ساز `http://10.0.2.2:5080` و برای iOS شبیه‌ساز همان رایانه `http://localhost:5080` مناسب است. پس از تغییر `.env`، Expo را دوباره اجرا کنید. تونل Metro به‌تنهایی بک‌اند را منتشر نمی‌کند و به API URL قابل دسترسی جداگانه نیاز دارد.
 
-Run `npm run web` for browser development, or the native commands above. The existing authentication and secure-storage flows are intended for native devices; browser home-screen QA can mount `MainApp` in an isolated fixture without altering the production authentication gate.
+```bash
+npm run web       # اجرای مرورگر
+npm run android   # بازکردن شبیه‌ساز اندروید
+npm run ios       # بازکردن شبیه‌ساز iOS در macOS
+```
 
-## Validate
+## آزمون و خروجی
 
-- `npm run typecheck`
-- `npm run export:android`
+```bash
+npm run typecheck
+npm test
+npm run export:android
+npm run export:all
+```
 
-## Sample pages and audio
+آزمون‌های رگرسیون از کد اصلی TypeScript/TSX استفاده می‌کنند و مرزهای بومی مثل دوربین و SecureStore را mock می‌کنند. دوربین، مجوزهای سیستم‌عامل و HLS روی گوشی هم باید بررسی شوند. برای نمایش جزئیات آزمون‌ها در Node 26: `node --test --test-isolation=none tests/*.test.cjs`.
 
-Home includes a **برای امتحان کردن شنوک** section with three sample pages: آغاز آرام, شهر بعد از باران, and یادداشت‌های باغ. Each page has original cover art, a description, and two short, bundled soundscape clips. Open a card, choose an episode, and use the regular player to test play/pause, seeking, playback speed, and replay.
+## رفتار اتصال و خطاها
 
-The samples work offline after the app bundle is loaded. They do not create backend Pages or Voices, require a scan/unlock, or send playback progress, follows, favorites, or download requests to the server. Authentication and the published backend catalog continue to use the existing API. These samples exercise local listening and UI behavior; they do not exercise server HLS delivery.
+- پاسخ‌های تو‌در‌توی کتابخانه، فهرست پخش، دانلود و فروشگاه در `src/api/client.ts` به مدل مناسب نمایش تبدیل می‌شوند.
+- توکن نزدیک انقضا پیش از درخواست تمدید می‌شود؛ ردشدن refresh صفحهٔ ورود را نشان می‌دهد. اختلال موقت شبکه نشست را حذف نمی‌کند. خطای ذخیرهٔ امن هنگام ورود اطلاع داده می‌شود.
+- اسکن بدون نتیجه نیز رندر می‌شود؛ مجوز گالری و retry با شناسهٔ ثابت اصلاح شده‌اند. خطا اسکن خودکار بی‌پایان ایجاد نمی‌کند.
+- نشانی رسانهٔ محلی برای دستگاه متصل اصلاح می‌شود؛ مسیر و query امضاشده حفظ می‌شوند.
+- Gateway فعلی `/home/feed` و `/categories` ندارد. تنها برای ۴۰۴/۵۰۱ فهرست واقعی `/pages` با توضیح محدودیت رتبه‌بندی جایگزین می‌شود. موضوع تحریریه‌ای به‌عنوان دستهٔ زنده ارسال نمی‌شود.
+- بک‌اند عنوان قسمت‌های فهرست را نمی‌دهد؛ رابط به‌جای GUID، «قسمت ۱، قسمت ۲، …» نشان می‌دهد. انتخاب فهرست در پنجرهٔ قابل پیمایش و صفحه‌بندی‌شده انجام می‌شود.
+- درخواست دانلود سابقهٔ درخواست را ثبت می‌کند؛ تحویل فایل آفلاین و خرید فروشگاه در این بک‌اند پیاده‌سازی نشده‌اند.
 
-The shelf is visible by default in development. Set `EXPO_PUBLIC_ENABLE_DEMO_CONTENT=true` in `.env` to include it in a demo/release build, or `false` to hide it. Restart Expo after changing that setting. The current local `.env` opts in so the sample cards also appear when exporting a test build.
+## محتوای نمونه و دارایی‌ها
 
-The images and audio are generated specifically for this project, with no external media URLs. See [assets/demo/README.md](./assets/demo/README.md) and [scripts/generate-demo-assets.py](./scripts/generate-demo-assets.py) for regeneration details.
+نمونه‌های موجود در `assets/demo` محلی‌اند و آمار ساختگی به API نمی‌فرستند. `EXPO_PUBLIC_ENABLE_DEMO_CONTENT=false` این بخش را پنهان می‌کند. اطلاعات دارایی‌ها و فونت Vazirmatn در README پوشه‌های `assets` باقی مانده است. طرح اصلی Stitch و محتواهای تحریریه‌ای موجود حفظ شده‌اند.
 
-## Backend API gaps
+سه مجموعهٔ گفتاری تستی با شش ویس فارسی ۲۱ تا ۴۳ ثانیه‌ای نیز اضافه شده‌اند. در تب جستجو عبارت «تستی»، «مکث» یا «سرعت» را بنویسید؛ نتیجه‌ها با برچسب «نمونهٔ محلی» جدا از صفحه‌های سرور دیده می‌شوند. این فایل‌ها برای آزمون پخش، مکث، جلو و عقب پانزده ثانیه، سرعت و شروع دوباره‌اند و ثبت پیشرفت سرور را آزمایش نمی‌کنند. فعال‌کردن نمونه‌ها در خروجی انتشار به `EXPO_PUBLIC_ENABLE_DEMO_CONTENT=true` هنگام ساخت نیاز دارد.
 
-See [BACKEND_API_GAPS.md](./BACKEND_API_GAPS.md) for Stitch-design features that cannot be backed by the current Gateway and proposed endpoint contracts.
+فایل‌های اصلی، متن گفتار، اسکریپت بازتولید و وضعیت انتشار سروری در [راهنمای محتوای تست](../things/test-content/README.md) ثبت شده‌اند. فونت و متن نشان‌های پروفایل و تنظیمات نیز فارسی شده‌اند.
+
+گزارش این اصلاحات در [گزارش آزمون Expo](../things/EXPO_VALIDATION.md) ثبت می‌شود.
+
+## اصلاح فهرست‌ها و رنگ‌بندی سراسری
+
+خطای سرویس فهرست‌ها در بک‌اند رفع شده و چرخهٔ ساخت، تغییر نام، تغییر قسمت‌ها و حذف از Gateway واقعی آزموده شد. فهرست حذف‌شده پاسخ ۴۰۴ فارسی دارد. کتابخانه و فهرست پخش وزیرمتن‌اند؛ رنگ‌بندی سراسری عاجی، سبز نفتی و مرجانی تیره و حالت‌های بارگذاری و خطا نیز بهبود یافته‌اند.
+
+پیش‌نمایش این مرحله روی پورت 8095 است؛ برای مشاهده در Metro قدیمی بدون پایش فایل‌ها، سرور توسعه را دوباره اجرا کنید. گزارش کامل در [گزارش اصلاح کتابخانه و طراحی](../things/library-refresh/REPORT.md) است.

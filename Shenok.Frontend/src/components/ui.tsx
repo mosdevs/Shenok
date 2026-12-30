@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -12,7 +12,7 @@ import {
   Text,
   TextInput,
   View,
-  type ImageSourcePropType,
+  type DimensionValue,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -21,9 +21,8 @@ import {
 import { theme } from '../theme';
 import { AppIcon, type AppIconName } from './AppIcon';
 
-// AstryxDesign component library. Every exported component uses theme tokens
-// only, so screens stay free of magic numbers, colors, or fonts.
-// Shipped look is preserved; structure, states, and accessibility are formalized.
+// Shared AstryxDesign primitives keep Persian typography and interaction states
+// consistent without changing the screens' data or action contracts.
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'destructive';
 
@@ -44,7 +43,7 @@ export function PageArt({ cover, title, size = 78 }: { cover?: string | null; ti
     </ImageBackground>;
   }
   const seed = (title || 'شنوک').length % 3;
-  const color = [theme.colors.teal, theme.colors.coralDeep, '#87634D'][seed];
+  const color = [theme.colors.teal, theme.colors.coralDeep, theme.colors.tealDeep][seed];
   return <View style={[styles.art, style, { backgroundColor: color }]}><Text style={styles.artGlyph}>≈</Text><Text numberOfLines={2} style={styles.artLabel}>{title || 'شنوک'}</Text></View>;
 }
 
@@ -66,7 +65,8 @@ export function ActionButton({ label, onPress, variant = 'primary', disabled = f
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: isDisabled }}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      aria-busy={loading}
       onPress={onPress}
       disabled={isDisabled}
       style={({ pressed }) => [
@@ -77,8 +77,8 @@ export function ActionButton({ label, onPress, variant = 'primary', disabled = f
         style,
       ]}
     >
-      {loading ? <ActivityIndicator size="small" color={theme.colors.white} style={styles.buttonLoader} />
-        : <Text style={[styles.buttonText, variant !== 'primary' && styles.buttonTextDark]}>{label}</Text>}
+      {loading ? <ActivityIndicator size="small" color={variant === 'secondary' || variant === 'quiet' ? theme.colors.tealDeep : theme.colors.onPrimary} style={styles.buttonLoader} />
+        : <Text style={[styles.buttonText, (variant === 'secondary' || variant === 'quiet') && styles.buttonTextDark]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -93,14 +93,18 @@ export function IconButton({ label, onPress }: { label: string; onPress: () => v
 }
 
 export function Field({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize,
-  multiline, style, rightToLeft = true, error = false, ...props }: TextInputProps & {
+  multiline, style, rightToLeft = true, error = false, onFocus, onBlur, accessibilityLabel, ...props }: TextInputProps & {
   label: string; value: string; onChangeText: (value: string) => void; rightToLeft?: boolean; error?: boolean;
+  'aria-invalid'?: boolean | 'true' | 'false' | 'grammar' | 'spelling';
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={[styles.fieldWrap, error && styles.fieldWrapError]}>
       <Text style={[styles.fieldLabel, error && styles.fieldLabelError]}>{label}</Text>
       <TextInput
         {...props}
+        accessibilityLabel={accessibilityLabel ?? label}
+        aria-invalid={error || props['aria-invalid']}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -110,7 +114,9 @@ export function Field({ label, value, onChangeText, placeholder, secureTextEntry
         autoCapitalize={autoCapitalize || 'none'}
         multiline={multiline}
         textAlign={rightToLeft ? 'right' : 'left'}
-        style={[styles.input, error && styles.inputError, multiline && styles.multiline, style]}
+        onFocus={(event) => { setFocused(true); onFocus?.(event); }}
+        onBlur={(event) => { setFocused(false); onBlur?.(event); }}
+        style={[styles.input, focused && styles.inputFocused, error && styles.inputError, props.editable === false && styles.inputReadonly, multiline && styles.multiline, style]}
       />
     </View>
   );
@@ -119,8 +125,8 @@ export function Field({ label, value, onChangeText, placeholder, secureTextEntry
 export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <View style={styles.sectionRow}>
-      {action && onAction ? <Pressable onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : <View />}
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
+      {action && onAction ? <Pressable accessibilityRole="button" accessibilityLabel={`${action}؛ ${title}`} style={styles.textAction} onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : null}
     </View>
   );
 }
@@ -152,7 +158,7 @@ export function StatTile({ label, value, subtitle }: { label: string; value: Rea
 
 export function InlineMessage({ message, error = false }: { message: string; error?: boolean }) {
   return (
-    <View style={[styles.inline, error && styles.inlineError]}>
+    <View accessibilityLiveRegion={error ? 'assertive' : 'polite'} style={[styles.inline, error && styles.inlineError]}>
       <Text style={[styles.inlineText, error && styles.inlineErrorText]}>{message}</Text>
     </View>
   );
@@ -167,79 +173,37 @@ export function ScreenHeader({ title, subtitle, onBack, action, onAction }: {
     <View style={styles.screenHeader}>
       <View style={styles.screenHeaderSide}>
         {onBack ? <IconButton label="بازگشت" onPress={onBack} />
-          : action ? <Pressable onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable>
+          : action ? <Pressable accessibilityRole="button" style={styles.textAction} onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable>
           : <BrandMark compact />}
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.screenTitle}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.screenTitle}>{title}</Text>
         {subtitle ? <Text style={styles.screenSubtitle}>{subtitle}</Text> : null}
       </View>
-      {onBack && action ? <Pressable onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : null}
+      {onBack && action ? <Pressable accessibilityRole="button" style={styles.textAction} onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : null}
     </View>
   );
 }
 
-// Shimmering placeholder for content that is still loading.
+// Animated values belong to Animated.View; a regular View treats them as
+// ordinary style data and may freeze their internal tracking state.
 export function Skeleton({ width, height, radius = theme.radius.sm, style }: {
-  width: number | string; height: number | string; radius?: number; style?: ViewStyle;
+  width: DimensionValue; height: DimensionValue; radius?: number; style?: ViewStyle;
 }) {
-  const anim = useRef(new Animated.Value(0));
-
-  // `Animated.timing(...).start()` calls `value.stopTracking()` on every start
-  // (AnimatedImplementation.timingImpl → AnimatedValue.stopTracking), which
-  // assigns `this._tracking` on the value. On some devices the value instance
-  // ends up non-extensible and that assignment throws
-  // "Cannot add new property '_tracking'", crashing the render. Pre-declaring
-  // `_tracking` as a writable own property while the value is still extensible
-  // makes the assignment hit an existing property instead of adding a new one,
-  // which is safe regardless of extensibility. `useNativeDriver: true` runs the
-  // shimmer on the UI thread, but RN's JS bookkeeping runs `stopTracking()` on
-  // the value first, so this guard is still required.
-  let animatable = false;
-  if (Object.isExtensible(anim.current)) {
-    Object.defineProperty(anim.current, '_tracking', {
-      value: null,
-      writable: true,
-      configurable: true,
-    });
-    animatable = true;
-  }
+  const opacity = useRef(new Animated.Value(0.5)).current;
 
   useEffect(() => {
-    if (!animatable) {
-      // The value can never be tracked (e.g. it was frozen): paint the
-      // skeleton statically instead of crashing.
-      return;
-    }
-    try {
-      Animated.loop(
-        Animated.timing(anim.current, { toValue: 1, duration: 1400, useNativeDriver: true }),
-      ).start();
-    } catch {
-      // If tracking cannot be established at start time (e.g. a frozen
-      // instance), skip the shimmer: the skeleton still paints statically in
-      // its surface color.
-    }
-    return () => {
-      // With `useNativeDriver: true`, tearing down a running native loop on
-      // unmount can leave `_tracking` read-only, and stopTracking() then
-      // throws "Cannot assign to read-only property '_tracking'". A skeleton
-      // unmounting must never crash the screen, so the teardown is guarded.
-      try {
-        anim.current.stopAnimation();
-      } catch {
-        // Ignore: the native driver may have frozen the value already.
-      }
-    };
-  }, []);
-  const backgroundColor = anim.current.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: ['#F1E9E6', theme.colors.surfaceSoft, '#F1E9E6'],
-  }) as unknown as string;
-  return <View style={[styles.skeleton, { width, height, borderRadius: radius, backgroundColor }, style]} />;
+    const shimmer = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(opacity, { toValue: 0.5, duration: 700, useNativeDriver: true, isInteraction: false }),
+    ]));
+    shimmer.start();
+    return () => shimmer.stop();
+  }, [opacity]);
+  return <Animated.View style={[styles.skeleton, { width, height, borderRadius: radius, opacity }, style]} />;
 }
 
-export function SkeletonLine({ width = '60%', height = 11, style }: { width?: number | string; height?: number; style?: ViewStyle }) {
+export function SkeletonLine({ width = '60%', height = 11, style }: { width?: DimensionValue; height?: DimensionValue; style?: ViewStyle }) {
   return <Skeleton width={width} height={height} radius={6} style={style} />;
 }
 
@@ -335,71 +299,74 @@ export function pagePad(extra?: ViewStyle): StyleProp<ViewStyle> {
 const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandIcon: { width: 38, height: 38, borderRadius: theme.radius.sm, backgroundColor: theme.colors.coral, alignItems: 'center', justifyContent: 'center' },
-  brandWave: { color: theme.colors.white, fontSize: 25, fontWeight: '800', marginTop: -4 },
-  brandText: { color: theme.colors.ink, fontSize: 23, fontWeight: '800' },
+  brandWave: { color: theme.colors.white, fontFamily: theme.fontBold, fontSize: 25, marginTop: -4 },
+  brandText: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 23 },
   brandTextCompact: { fontSize: 18 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: theme.colors.white, fontWeight: '800' },
+  avatarText: { color: theme.colors.white, fontFamily: theme.fontBold },
   art: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   artOverlay: { flex: 1, width: '100%', backgroundColor: theme.colors.overlayScrim, alignItems: 'center', justifyContent: 'center' },
-  artGlyph: { color: theme.colors.white, fontSize: 35, fontWeight: '800' },
-  artLabel: { color: theme.colors.white, fontSize: 11, fontWeight: '700', textAlign: 'center', paddingHorizontal: 6, position: 'absolute', bottom: 6 },
-  button: { minHeight: 50, paddingHorizontal: 18, borderRadius: theme.radius.card, alignItems: 'center', justifyContent: 'center' },
-  button_primary: { backgroundColor: theme.colors.coral },
-  button_secondary: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line },
+  artGlyph: { color: theme.colors.white, fontFamily: theme.fontBold, fontSize: 35 },
+  artLabel: { color: theme.colors.white, fontFamily: theme.fontBold, fontSize: 12, textAlign: 'center', paddingHorizontal: 6, position: 'absolute', bottom: 6 },
+  button: { minHeight: 52, paddingVertical: 12, paddingHorizontal: 18, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
+  button_primary: { backgroundColor: theme.colors.coralDeep },
+  button_secondary: { backgroundColor: theme.colors.tealTint, borderWidth: 1, borderColor: theme.colors.teal },
   button_quiet: { backgroundColor: theme.colors.surfaceSoft },
   button_destructive: { backgroundColor: theme.colors.error },
-  buttonText: { color: theme.colors.white, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  buttonTextDark: { color: theme.colors.ink },
+  buttonText: { color: theme.colors.onPrimary, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'center' },
+  buttonTextDark: { color: theme.colors.tealDeep },
   buttonLoader: { marginLeft: 6 },
   disabled: { opacity: 0.55 },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.99 }] },
-  iconButton: { minWidth: 42, minHeight: 42, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceSoft, justifyContent: 'center', alignItems: 'center' },
-  iconText: { color: theme.colors.ink, fontSize: 18, fontWeight: '700' },
-  fieldWrap: { marginBottom: 13 },
-  fieldWrapError: { marginBottom: 13 },
-  fieldLabel: { color: theme.colors.ink, fontSize: 13, fontWeight: '700', marginBottom: 7, textAlign: 'right' },
+  pressed: { opacity: 0.78 },
+  iconButton: { minWidth: 44, minHeight: 44, paddingHorizontal: 10, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center' },
+  iconText: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 14 },
+  fieldWrap: { marginBottom: 18 },
+  fieldWrapError: { marginBottom: 18 },
+  fieldLabel: { color: theme.colors.inkSoft, fontFamily: theme.fontBold, fontSize: 13, lineHeight: 23, marginBottom: 7, textAlign: 'right' },
   fieldLabelError: { color: theme.colors.error },
-  input: { minHeight: 50, borderRadius: theme.radius.sm, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.colors.surfaceSoft, borderWidth: 1, borderColor: theme.colors.line, color: theme.colors.ink, fontSize: 15 },
+  input: { minHeight: 54, borderRadius: theme.radius.sm, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, color: theme.colors.ink, fontFamily: theme.fontRegular, fontSize: 16, lineHeight: 26 },
+  inputFocused: { borderColor: theme.colors.teal, backgroundColor: theme.colors.background },
   inputError: { borderColor: theme.colors.error },
+  inputReadonly: { backgroundColor: theme.colors.surfaceSoft, color: theme.colors.muted },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
-  sectionRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 12 },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: theme.colors.ink, textAlign: 'right' },
-  link: { fontSize: 13, color: theme.colors.teal, fontWeight: '700' },
-  card: { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface, padding: 16 },
-  statTile: { alignItems: 'center', padding: 14, borderRadius: theme.radius.card, backgroundColor: theme.colors.surfaceSoft },
-  statLabel: { fontSize: 11, color: theme.colors.muted, textAlign: 'right', marginBottom: 6 },
-  statValue: { fontSize: 20, fontWeight: '800', color: theme.colors.ink, textAlign: 'right' },
-  statSubtitle: { fontSize: 11, color: theme.colors.muted, textAlign: 'right', marginTop: 6, lineHeight: 18 },
+  sectionRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 12 },
+  sectionTitle: { fontFamily: theme.fontBold, fontSize: 19, lineHeight: 31, color: theme.colors.tealDeep, textAlign: 'right', flexShrink: 1 },
+  textAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  link: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 23, color: theme.colors.teal },
+  card: { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, padding: 18 },
+  statTile: { alignItems: 'center', padding: 14, borderRadius: theme.radius.card, backgroundColor: theme.colors.tealTint, borderColor: theme.colors.tealTint },
+  statLabel: { fontFamily: theme.fontRegular, fontSize: 12, color: theme.colors.muted, textAlign: 'right', marginBottom: 6 },
+  statValue: { fontFamily: theme.fontBold, fontSize: 22, fontVariant: ['tabular-nums'], color: theme.colors.tealDeep, textAlign: 'right' },
+  statSubtitle: { fontFamily: theme.fontRegular, fontSize: 12, color: theme.colors.muted, textAlign: 'right', marginTop: 6, lineHeight: 20 },
   elevation_none: {},
   elevation_sm: theme.elevation.sm,
   elevation_md: theme.elevation.md,
   elevation_lg: theme.elevation.lg,
-  inline: { padding: 12, borderRadius: theme.radius.sm, backgroundColor: theme.colors.tealTint, marginVertical: 8 },
-  inlineError: { backgroundColor: theme.colors.errorTint },
-  inlineText: { color: theme.colors.teal, fontSize: 13, textAlign: 'right', lineHeight: 20 },
+  inline: { padding: 14, borderRadius: theme.radius.sm, backgroundColor: theme.colors.tealTint, borderRightWidth: 3, borderRightColor: theme.colors.teal, marginVertical: 8 },
+  inlineError: { backgroundColor: theme.colors.errorTint, borderRightColor: theme.colors.error },
+  inlineText: { color: theme.colors.tealDeep, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', lineHeight: 24 },
   inlineErrorText: { color: theme.colors.error },
-  screenHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, marginBottom: 12 },
+  screenHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, marginBottom: 18, backgroundColor: theme.colors.tealTint, borderRadius: theme.radius.card, borderBottomWidth: 3, borderBottomColor: theme.colors.teal },
   screenHeaderSide: { minWidth: 45, alignItems: 'flex-start' },
-  screenTitle: { color: theme.colors.ink, fontSize: 22, fontWeight: '800', textAlign: 'right' },
-  screenSubtitle: { color: theme.colors.muted, fontSize: 12, textAlign: 'right', marginTop: 3 },
-  skeleton: { backgroundColor: '#F1E9E6' },
+  screenTitle: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 22, lineHeight: 36, textAlign: 'right' },
+  screenSubtitle: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 23, textAlign: 'right', marginTop: 4 },
+  skeleton: { backgroundColor: theme.colors.surfaceRaised },
   badge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: theme.radius.pill },
-  badgeText: { fontSize: 10, fontWeight: '700' },
+  badgeText: { fontFamily: theme.fontBold, fontSize: 11, lineHeight: 20 },
   divider: { height: 1 },
   stateBox: { alignItems: 'center', paddingVertical: 24, gap: 10 },
-  stateError: { color: theme.colors.error, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  stateDetail: { color: theme.colors.muted, fontSize: 12, textAlign: 'center', lineHeight: 20 },
+  stateError: { color: theme.colors.error, fontFamily: theme.fontBold, fontSize: 14, textAlign: 'center' },
+  stateDetail: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 23 },
   stateRetry: { marginTop: 6 },
   listItem: { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface },
   listItemDisabled: { opacity: 0.6 },
   listItemPressed: { opacity: 0.72 },
   page: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
-  empty: { alignItems: 'center', paddingVertical: 30, paddingHorizontal: 22, backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.card, marginVertical: 10 },
-  emptyGlyph: { color: theme.colors.coral, fontSize: 32, fontWeight: '800', marginBottom: 10 },
-  emptyTitle: { color: theme.colors.ink, fontSize: 16, fontWeight: '800', textAlign: 'center' },
-  emptyDetail: { color: theme.colors.muted, fontSize: 13, textAlign: 'center', lineHeight: 21, marginTop: 6 },
+  empty: { alignItems: 'center', paddingVertical: 30, paddingHorizontal: 22, backgroundColor: theme.colors.tealTint, borderRadius: theme.radius.card, marginVertical: 10 },
+  emptyGlyph: { color: theme.colors.coral, fontFamily: theme.fontBold, fontSize: 32, marginBottom: 10 },
+  emptyTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 16, lineHeight: 28, textAlign: 'center' },
+  emptyDetail: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 24, marginTop: 6 },
 });
 
 // Re-export the keyboard-avoiding scroll root used by auth-style flows.

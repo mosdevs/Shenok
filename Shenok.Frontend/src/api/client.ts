@@ -1,12 +1,13 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
+import { resolveApiBaseUrl, resolveMediaUrl } from './urls';
 import type {
   ApiProblem,
   AuthTokens,
   CatalogCategory,
   DiscoveryPageCard,
   DownloadItem,
-  Favorite,
   HomeFeed,
   PageCard,
   PageDetail,
@@ -24,15 +25,19 @@ import type {
 const ACCESS_KEY = 'shenok.access-token';
 const REFRESH_KEY = 'shenok.refresh-token';
 const EXPIRES_KEY = 'shenok.access-token-expires';
-export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL ||
-  (Platform.OS === 'android' ? 'http://10.0.2.2:5080' : 'http://localhost:5080')).replace(/\/$/, '');
+export const API_BASE_URL = resolveApiBaseUrl({
+  configuredUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
+  platform: Platform.OS,
+  expoHostUri: Constants.expoConfig?.hostUri,
+  browserHostname: typeof window !== 'undefined' ? window.location?.hostname : undefined,
+});
 
 export class ApiError extends Error {
   status: number;
   problem: ApiProblem;
 
   constructor(status: number, problem: ApiProblem) {
-    super(problem.detail || problem.title || `Request failed (${status})`);
+    super(problem.detail || problem.title || `درخواست انجام نشد (${status}).`);
     this.name = 'ApiError';
     this.status = status;
     this.problem = problem;
@@ -44,6 +49,18 @@ let refreshToken: string | null = null;
 let expiresAt: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
 let lastStorageError: Error | null = null;
+let sessionVersion = 0;
+let sessionStorageWork: Promise<void> = Promise.resolve();
+const sessionListeners = new Set<(tokens: AuthTokens | null) => void>();
+
+export function subscribeToSession(listener: (tokens: AuthTokens | null) => void): () => void {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+}
+
+function publishSession(tokens: AuthTokens | null) {
+  sessionListeners.forEach((listener) => listener(tokens));
+}
 
 export function lastStorageErrorSnapshot(): Error | null {
   return lastStorageError;
@@ -72,19 +89,46 @@ const tokenStorage = {
   },
 };
 
+function persistSession(version: number, tokens: AuthTokens | null): Promise<void> {
+  // Serialize writes/deletes so an in-flight token save cannot undo logout.
+  sessionStorageWork = sessionStorageWork.then(async () => {
+    if (version !== sessionVersion) return;
+    try {
+      const results = await Promise.allSettled(tokens ? [
+        tokenStorage.setItem(ACCESS_KEY, tokens.accessToken),
+        tokenStorage.setItem(REFRESH_KEY, tokens.refreshToken),
+        tokenStorage.setItem(EXPIRES_KEY, tokens.accessTokenExpiresAt),
+      ] : [
+        tokenStorage.deleteItem(ACCESS_KEY),
+        tokenStorage.deleteItem(REFRESH_KEY),
+        tokenStorage.deleteItem(EXPIRES_KEY),
+      ]);
+      const failure = results.find((result) => result.status === 'rejected');
+      if (failure?.status === 'rejected') throw failure.reason;
+      if (version === sessionVersion) lastStorageError = null;
+    } catch (error) {
+      if (version === sessionVersion) lastStorageError = error instanceof Error ? error : new Error(String(error));
+    }
+  });
+  return sessionStorageWork;
+}
+
 export async function loadStoredSession(): Promise<AuthTokens | null> {
   try {
+    await sessionStorageWork;
     const [access, refresh, expiry] = await Promise.all([
       tokenStorage.getItem(ACCESS_KEY),
       tokenStorage.getItem(REFRESH_KEY),
       tokenStorage.getItem(EXPIRES_KEY),
     ]);
-    accessToken = access;
-    refreshToken = refresh;
-    expiresAt = expiry;
-    return access && refresh && expiry
+    const tokens = access && refresh && expiry && Number.isFinite(Date.parse(expiry))
       ? { accessToken: access, refreshToken: refresh, accessTokenExpiresAt: expiry }
       : null;
+    accessToken = tokens?.accessToken ?? null;
+    refreshToken = tokens?.refreshToken ?? null;
+    expiresAt = tokens?.accessTokenExpiresAt ?? null;
+    lastStorageError = null;
+    return tokens;
   } catch (error) {
     lastStorageError = error instanceof Error ? error : new Error(String(error));
     return null;
@@ -92,38 +136,22 @@ export async function loadStoredSession(): Promise<AuthTokens | null> {
 }
 
 export async function saveSession(tokens: AuthTokens): Promise<void> {
+  const version = ++sessionVersion;
   accessToken = tokens.accessToken;
   refreshToken = tokens.refreshToken;
   expiresAt = tokens.accessTokenExpiresAt;
-  try {
-    await Promise.all([
-      tokenStorage.setItem(ACCESS_KEY, tokens.accessToken),
-      tokenStorage.setItem(REFRESH_KEY, tokens.refreshToken),
-      tokenStorage.setItem(EXPIRES_KEY, tokens.accessTokenExpiresAt),
-    ]);
-    lastStorageError = null;
-  } catch (error) {
-    lastStorageError = error instanceof Error ? error : new Error(String(error));
-    // Secure storage is unavailable on this device (for example no lock screen on
-    // Android, or no passcode / restricted keychain on iOS). Tokens stay in
-    // memory for this session so a successful login still works, but they will
-    // not survive an app restart until secure storage becomes available.
-  }
+  publishSession(tokens);
+  // A storage failure is surfaced to the app; memory still supports this login.
+  await persistSession(version, tokens);
 }
 
 export async function clearSession(): Promise<void> {
+  const version = ++sessionVersion;
   accessToken = null;
   refreshToken = null;
   expiresAt = null;
-  try {
-    await Promise.all([
-      tokenStorage.deleteItem(ACCESS_KEY),
-      tokenStorage.deleteItem(REFRESH_KEY),
-      tokenStorage.deleteItem(EXPIRES_KEY),
-    ]);
-  } catch (error) {
-    lastStorageError = error instanceof Error ? error : new Error(String(error));
-  }
+  publishSession(null);
+  await persistSession(version, null);
 }
 
 function toQuery(values: Record<string, string | number | undefined | null>): string {
@@ -145,26 +173,45 @@ async function parseResponse<T>(response: Response): Promise<T> {
       payload = text;
     }
   }
-  if (!response.ok) throw new ApiError(response.status, (payload || {}) as ApiProblem);
+  if (!response.ok) {
+    const problem = payload && typeof payload === 'object' ? payload as ApiProblem : {};
+    throw new ApiError(response.status, problem);
+  }
   return payload as T;
+}
+
+async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = 20_000): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    throw new ApiError(0, { detail: controller.signal.aborted
+      ? 'پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.'
+      : `ارتباط با سرور برقرار نشد. نشانی سرور و اتصال شبکه را بررسی کنید: ${API_BASE_URL}` });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function refreshTokens(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
-  if (!accessToken || !refreshToken) return false;
+  if (!refreshToken) return false;
+  const version = sessionVersion;
+  const token = refreshToken;
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/refresh`, {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ refreshToken }),
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: token }),
       });
-      if (!response.ok) return false;
-      const tokens = (await response.json()) as AuthTokens;
+      if (version !== sessionVersion) return accessToken !== null;
+      if (response.status === 400 || response.status === 401 || response.status === 403) return false;
+      const tokens = await parseResponse<AuthTokens>(response);
+      if (version !== sessionVersion) return accessToken !== null;
       await saveSession(tokens);
       return true;
-    } catch {
-      return false;
     } finally {
       refreshInFlight = null;
     }
@@ -178,9 +225,16 @@ type RequestOptions = {
   formData?: FormData;
   anonymous?: boolean;
   retryAfterRefresh?: boolean;
+  timeoutMs?: number;
 };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (!options.anonymous && options.retryAfterRefresh !== false && refreshToken && expiryIsNear()) {
+    if (!await refreshTokens()) {
+      await clearSession();
+      throw new ApiError(401, { detail: 'برای ادامه دوباره وارد شوید.' });
+    }
+  }
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (!options.anonymous && accessToken) headers.Authorization = `Bearer ${accessToken}`;
   let body: BodyInit | undefined;
@@ -189,16 +243,66 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(options.body);
   }
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
     method: options.method || 'GET',
     headers,
     body,
-  });
+  }, options.timeoutMs);
   if (response.status === 401 && options.retryAfterRefresh !== false && !options.anonymous && path !== '/refresh') {
     if (await refreshTokens()) return request<T>(path, { ...options, retryAfterRefresh: false });
     await clearSession();
   }
   return parseResponse<T>(response);
+}
+
+function normalizeProfile(profile: UserProfile): UserProfile {
+  return { ...profile, avatarUrl: profile.avatarUrl ? resolveMediaUrl(profile.avatarUrl, API_BASE_URL) : null };
+}
+
+function normalizePageCard(page: PageCard): PageCard {
+  return { ...page, cover: page.cover ? resolveMediaUrl(page.cover, API_BASE_URL) : null };
+}
+
+function normalizeDiscoveryCard(page: DiscoveryPageCard): DiscoveryPageCard {
+  return { ...page, coverImageUrl: page.coverImageUrl ? resolveMediaUrl(page.coverImageUrl, API_BASE_URL) : null };
+}
+
+function normalizePageDetail(detail: PageDetail): PageDetail {
+  return { ...detail, page: { ...detail.page, coverUrl: detail.page.coverUrl ? resolveMediaUrl(detail.page.coverUrl, API_BASE_URL) : null } };
+}
+
+async function loadPlaylist(playlistId: string): Promise<PlaylistDetail> {
+  const { playlist } = await request<{ playlist: { id: string; name: string; voiceIds: string[] } | null }>(`/playlists/${playlistId}`);
+  if (!playlist) throw new ApiError(404, { detail: 'فهرست شنیدنی پیدا نشد.' });
+  return { id: playlist.id, name: playlist.name, voices: playlist.voiceIds };
+}
+
+async function loadSavedPages(path: string, query?: string): Promise<PageCard[]> {
+  // Engagement returns page references, not Content's display cards. Resolve
+  // exactly those IDs so saved items outside the first discovery page still work.
+  const { items } = await request<{ items: { pageId: string }[] }>(path);
+  const cards = await Promise.all(items.map(async ({ pageId }): Promise<PageCard> => {
+    try {
+      const { page } = await request<PageDetail>(`/pages/${pageId}`);
+      return normalizePageCard({ id: page.id, title: page.title, cover: page.coverUrl, subscriberCount: page.subscriberCount });
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+        return { id: pageId, title: 'صفحه در دسترس نیست', cover: null, subscriberCount: 0, unavailable: true };
+      }
+      throw error;
+    }
+  }));
+  return query ? cards.filter((page) => page.title.includes(query.trim())) : cards;
+}
+
+async function appendFile(form: FormData, field: string, file: { uri: string; name: string; type: string }): Promise<void> {
+  if (Platform.OS === 'web') {
+    const response = await fetch(file.uri);
+    if (!response.ok) throw new Error('فایل انتخاب‌شده قابل خواندن نیست. دوباره آن را انتخاب کنید.');
+    form.append(field, await response.blob(), file.name);
+  } else {
+    form.append(field, file as unknown as Blob);
+  }
 }
 
 export const api = {
@@ -209,16 +313,22 @@ export const api = {
   confirmOtp: (body: { email?: string | null; phoneNumber?: string | null; code: string; purpose: 'register' | 'login' }) => request<AuthTokens>('/otp/confirm', { method: 'POST', body, anonymous: true }),
   login: (body: { email?: string | null; phoneNumber?: string | null; password: string }) => request<AuthTokens>('/login', { method: 'POST', body, anonymous: true }),
   refresh: async () => {
-    if (!refreshToken || !accessToken) throw new ApiError(401, { detail: 'ورود شما منقضی شده است.' });
+    if (!refreshToken) throw new ApiError(401, { detail: 'ورود شما منقضی شده است.' });
     const ok = await refreshTokens();
-    if (!ok) throw new ApiError(401, { detail: 'برای ادامه دوباره وارد شوید.' });
+    if (!ok) {
+      await clearSession();
+      throw new ApiError(401, { detail: 'برای ادامه دوباره وارد شوید.' });
+    }
   },
   logout: async () => {
-    if (refreshToken) await request<void>('/logout', { method: 'POST', body: { refreshToken } });
-    await clearSession();
+    try {
+      // Refresh first so logout revokes the current (possibly rotated) token.
+      if (refreshToken && expiryIsNear() && !await refreshTokens()) return;
+      if (refreshToken) await request<void>('/logout', { method: 'POST', body: { refreshToken }, retryAfterRefresh: false });
+    } finally { await clearSession(); }
   },
-  me: () => request<UserProfile>('/users/me'),
-  updateMe: (body: { username: string; displayName: string; avatarUrl?: string | null; bio?: string | null }) => request<UserProfile>('/users/me', { method: 'PATCH', body }),
+  me: () => request<UserProfile>('/users/me').then(normalizeProfile),
+  updateMe: (body: { username: string; displayName: string; avatarUrl?: string | null; bio?: string | null }) => request<UserProfile>('/users/me', { method: 'PATCH', body }).then(normalizeProfile),
   changePassword: (body: { currentPassword?: string | null; newPassword: string }) => request<void>('/users/me/password', { method: 'POST', body }),
 
   listeningStats: () => request<UserListeningStats>('/users/me/stats'),
@@ -227,11 +337,11 @@ export const api = {
   publicProfile: (username: string) => request<{ username: string; displayName: string; avatarUrl: string | null; bio: string | null }>(`/users/${encodeURIComponent(username)}`),
 
   listPages: (query?: string, sort?: string, publicationYear?: number, limit = 20, offset = 0) =>
-    request<PageCard[]>(`/pages${toQuery({ query, sort, publicationYear, limit, offset })}`),
-  getHomeFeed: (limit = 12, offset = 0) => request<HomeFeed>(`/home/feed${toQuery({ limit, offset })}`),
+    request<PageCard[]>(`/pages${toQuery({ query, sort, publicationYear, limit, offset })}`).then((pages) => pages.map(normalizePageCard)),
+  getHomeFeed: (limit = 12, offset = 0) => request<HomeFeed>(`/home/feed${toQuery({ limit, offset })}`).then((feed) => ({ ...feed, sections: feed.sections.map((section) => ({ ...section, items: section.items.map(normalizeDiscoveryCard) })) })),
   listCategories: (limit = 50, offset = 0) => request<CatalogCategory[]>(`/categories${toQuery({ limit, offset })}`),
-  listCategoryPages: (categoryId: string, limit = 12, offset = 0) => request<DiscoveryPageCard[]>(`/categories/${encodeURIComponent(categoryId)}/pages${toQuery({ limit, offset })}`),
-  getPage: (pageId: string) => request<PageDetail>(`/pages/${pageId}`),
+  listCategoryPages: (categoryId: string, limit = 12, offset = 0) => request<DiscoveryPageCard[]>(`/categories/${encodeURIComponent(categoryId)}/pages${toQuery({ limit, offset })}`).then((pages) => pages.map(normalizeDiscoveryCard)),
+  getPage: (pageId: string) => request<PageDetail>(`/pages/${pageId}`).then(normalizePageDetail),
   followPage: (pageId: string) => request<void>(`/pages/${pageId}/follow`, { method: 'POST' }),
   unfollowPage: (pageId: string) => request<void>(`/pages/${pageId}/follow`, { method: 'DELETE' }),
   createPage: (body: { title: string; description?: string | null; coverImageUrl?: string | null }) => request<unknown>('/pages', { method: 'POST', body }),
@@ -240,51 +350,73 @@ export const api = {
   archivePage: (pageId: string) => request<unknown>(`/pages/${pageId}/archive`, { method: 'POST' }),
   reorderPageVoices: (pageId: string, voiceIds: string[]) => request<unknown>(`/pages/${pageId}/voices/order`, { method: 'PUT', body: { voiceIds } }),
   addVoiceToPage: (pageId: string, voiceId: string) => request<unknown>(`/pages/${pageId}/voices/${voiceId}`, { method: 'POST' }),
-  uploadVoice: (pageId: string, title: string, file: { uri: string; name: string; type: string }) => {
+  uploadVoice: async (pageId: string, title: string, file: { uri: string; name: string; type: string }) => {
     const form = new FormData();
     form.append('title', title);
-    form.append('file', file as unknown as Blob);
-    return request<unknown>(`/pages/${pageId}/voices`, { method: 'POST', formData: form });
+    await appendFile(form, 'file', file);
+    return request<unknown>(`/pages/${pageId}/voices`, { method: 'POST', formData: form, timeoutMs: 120_000 });
   },
   updateVoiceTitle: (voiceId: string, title: string) => request<unknown>(`/voices/${voiceId}`, { method: 'PUT', body: { title } }),
   registerWaveform: (body: { targetType: 'Page' | 'Voice'; targetId: string }) => request<unknown>('/waveforms', { method: 'POST', body }),
   revokeWaveform: (waveformId: string) => request<unknown>(`/waveforms/${waveformId}/revoke`, { method: 'POST' }),
 
-  scan: (scanId: string, file: { uri: string; name: string; type: string }) => {
+  scan: async (scanId: string, file: { uri: string; name: string; type: string }) => {
     const form = new FormData();
     form.append('scanId', scanId);
-    form.append('image', file as unknown as Blob);
-    return request<ScanResult>('/scans', { method: 'POST', formData: form });
+    await appendFile(form, 'image', file);
+    return request<ScanResult>('/scans', { method: 'POST', formData: form }).then((result) => ({ ...result, voice: { ...result.voice, audioUrl: resolveMediaUrl(result.voice.audioUrl, API_BASE_URL) } }));
   },
-  startPlayback: (voiceId: string) => request<Playback>(`/voices/${voiceId}/playback`, { method: 'POST' }),
+  startPlayback: (voiceId: string) => request<Playback>(`/voices/${voiceId}/playback`, { method: 'POST' }).then((playback) => ({ ...playback, audioUrl: resolveMediaUrl(playback.audioUrl, API_BASE_URL) })),
   reportProgress: (voiceId: string, body: { playSessionId: string; positionSeconds: number; completed: boolean; isSeek: boolean }) => request<void>(`/voices/${voiceId}/progress`, { method: 'POST', body }),
 
-  getStoreProduct: (pageId: string) => request<{ pageId: string; title: string; available: boolean }>(`/store/products/${pageId}`),
-  listFollowing: (query?: string, limit = 20, offset = 0) => request<PageCard[]>(`/library/following${toQuery({ query, limit, offset })}`),
-  listFavorites: (query?: string, limit = 20, offset = 0) => request<PageCard[]>(`/favorites${toQuery({ query, limit, offset })}`),
-  addFavorite: (pageId: string) => request<Favorite>('/favorites', { method: 'POST', body: { pageId } }),
+  getStoreProduct: async (pageId: string) => {
+    const { product } = await request<{ product: { pageId: string; title: string; available: boolean } | null }>(`/store/products/${pageId}`);
+    if (!product) throw new ApiError(404, { detail: 'محصولی برای این صفحه پیدا نشد.' });
+    return product;
+  },
+  listFollowing: (query?: string, limit = 20, offset = 0) => loadSavedPages(`/library/following${toQuery({ limit, offset })}`, query),
+  listFavorites: (query?: string, limit = 20, offset = 0) => loadSavedPages(`/favorites${toQuery({ limit, offset })}`, query),
+  addFavorite: (pageId: string) => request<void>('/favorites', { method: 'POST', body: { pageId } }),
   removeFavorite: (pageId: string) => request<void>(`/favorites/${pageId}`, { method: 'DELETE' }),
-  listPlaylists: (query?: string, limit = 20, offset = 0) => request<PlaylistSummary[]>(`/playlists${toQuery({ query, limit, offset })}`),
-  createPlaylist: (name: string, voiceIds: string[] = []) => request<PlaylistDetail>('/playlists', { method: 'POST', body: { name, voiceIds } }),
-  getPlaylist: (playlistId: string) => request<PlaylistDetail>(`/playlists/${playlistId}`),
-  renamePlaylist: (playlistId: string, name: string) => request<PlaylistDetail>(`/playlists/${playlistId}`, { method: 'PUT', body: { name } }),
-  replacePlaylistVoices: (playlistId: string, voiceIds: string[]) => request<PlaylistDetail>(`/playlists/${playlistId}/voices`, { method: 'PUT', body: { voiceIds } }),
+  listPlaylists: async (query?: string, limit = 20, offset = 0) => {
+    const { items } = await request<{ items: PlaylistSummary[] }>(`/playlists${toQuery({ limit, offset })}`);
+    return query ? items.filter((item) => item.name.includes(query.trim())) : items;
+  },
+  createPlaylist: (name: string, voiceIds: string[] = []) => request<{ playlistId: string }>('/playlists', { method: 'POST', body: { name, voiceIds } }),
+  getPlaylist: loadPlaylist,
+  renamePlaylist: async (playlistId: string, name: string) => {
+    await request<void>(`/playlists/${playlistId}`, { method: 'PUT', body: { name } });
+    return loadPlaylist(playlistId);
+  },
+  replacePlaylistVoices: (playlistId: string, voiceIds: string[]) => request<void>(`/playlists/${playlistId}/voices`, { method: 'PUT', body: { voiceIds } }),
   deletePlaylist: (playlistId: string) => request<void>(`/playlists/${playlistId}`, { method: 'DELETE' }),
-  listDownloads: (status?: 'Pending' | 'Completed', limit = 20, offset = 0) => request<DownloadItem[]>(`/downloads${toQuery({ status, limit, offset })}`),
-  requestDownload: (voiceId: string) => request<DownloadItem>('/downloads', { method: 'POST', body: { voiceId } }),
-  completeDownload: (voiceId: string) => request<DownloadItem>(`/downloads/${voiceId}/complete`, { method: 'POST' }),
+  listDownloads: (status?: 'Pending' | 'Completed', limit = 20, offset = 0) => request<{ items: DownloadItem[] }>(`/downloads${toQuery({ status, limit, offset })}`).then((result) => result.items),
+  requestDownload: (voiceId: string) => request<{ download: DownloadItem }>('/downloads', { method: 'POST', body: { voiceId } }).then((result) => result.download),
+  completeDownload: (voiceId: string) => request<{ download: DownloadItem }>(`/downloads/${voiceId}/complete`, { method: 'POST' }).then((result) => result.download),
 };
 
 export function messageFor(error: unknown): string {
   if (error instanceof ApiError) {
     const fieldMessages = error.problem.errors ? Object.values(error.problem.errors).flat().join(' · ') : '';
-    return fieldMessages || error.message || 'درخواست انجام نشد.';
+    const detail = fieldMessages || error.message;
+    if (/[آ-ی]/.test(detail)) return detail;
+    switch (error.status) {
+      case 401: return 'نشست شما پایان یافته است. دوباره وارد شوید.';
+      case 403: return 'به این بخش دسترسی ندارید.';
+      case 404: return 'محتوای درخواستی پیدا نشد.';
+      case 409: return 'اطلاعات تغییر کرده است. صفحه را تازه کنید و دوباره تلاش کنید.';
+      case 429: return 'درخواست‌ها زیاد شده‌اند. کمی بعد دوباره تلاش کنید.';
+      case 502:
+      case 503:
+      case 504: return 'سرویس موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.';
+      default: return error.status >= 500 ? 'دریافت اطلاعات از سرور ممکن نشد. دوباره تلاش کنید.' : 'درخواست انجام نشد. اطلاعات را بررسی کنید و دوباره تلاش کنید.';
+    }
   }
-  return error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد.';
+  return error instanceof Error && /[آ-ی]/.test(error.message) ? error.message : 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.';
 }
 
 export function expiryIsNear(): boolean {
-  return !expiresAt || Date.parse(expiresAt) < Date.now() + 60_000;
+  return !expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) < Date.now() + 60_000;
 }
 
 export function makeClientId(): string { return `sn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; }

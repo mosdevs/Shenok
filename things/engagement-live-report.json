@@ -1,0 +1,85 @@
+{
+  "passed": true,
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/library/following",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/favorites",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/playlists",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/downloads",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/playlists",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/440268e0-b7f2-458d-989e-727f8e5314b5",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/playlists/440268e0-b7f2-458d-989e-727f8e5314b5",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/playlists/440268e0-b7f2-458d-989e-727f8e5314b5/voices",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/440268e0-b7f2-458d-989e-727f8e5314b5",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/playlists/440268e0-b7f2-458d-989e-727f8e5314b5",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/440268e0-b7f2-458d-989e-727f8e5314b5",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/playlists",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/34e65407-18bf-4cbb-a9d5-5301377edfb8",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/cdea6708-6815-4e6a-be29-dfd7f2e877c9",
+      "status": 404
+    },
+    {
+      "method": "POST",
+      "path": "/logout",
+      "status": 200
+    }
+  ]
+}

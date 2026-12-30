@@ -35,9 +35,9 @@ export function SettingsScreen({ onBack, onSignOut }: SettingsScreenProps) {
     <ScreenHeader title="تنظیمات" onBack={onBack} />
     <Card style={styles.settingRow}>
       <View style={styles.rowText}><Text style={styles.rowTitle}>اعلان‌ها</Text><Text style={styles.rowMeta}>ذخیره‌سازی اعلان‌ها در سرور وجود ندارد</Text></View>
-      <Switch value={notifications} onValueChange={setNotifications} trackColor={{ true: theme.colors.coral }} />
+      <Switch value={notifications} onValueChange={setNotifications} accessibilityLabel="فعال‌سازی اعلان‌ها" trackColor={{ false: theme.colors.line, true: theme.colors.teal }} thumbColor={theme.colors.white} />
     </Card>
-    <InlineMessage message="ظاهر، زبان و کیفیت پخش فعلاً در همین دستگاه تنظیم می‌شوند؛ API ترجیحات کاربر و ارسال اعلان ندارد." />
+    <InlineMessage message="ارسال اعلان در این نسخه فعال نیست." />
     <SectionTitle title="تغییر رمز عبور" />
     <Card>
       <Field label="رمز فعلی" value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry />
@@ -49,10 +49,10 @@ export function SettingsScreen({ onBack, onSignOut }: SettingsScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
-  settingRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  settingRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.tealTint, borderColor: theme.colors.teal, gap: 12 },
   rowText: { flex: 1 },
-  rowTitle: { color: theme.colors.ink, fontSize: 15, fontWeight: '800', textAlign: 'right' },
-  rowMeta: { color: theme.colors.muted, fontSize: 13, textAlign: 'right', lineHeight: 21 },
+  rowTitle: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'right' },
+  rowMeta: { color: theme.colors.tealDeep, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', lineHeight: 23 },
 });

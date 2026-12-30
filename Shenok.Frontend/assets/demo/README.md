@@ -1,5 +1,20 @@
 # Bundled demo media
 
+## ویس‌های گفتاری فارسی برای آزمون پلیر
+
+شش فایل `test-playback-*.mp3` گفتار فارسی تألیفی با صدای مصنوعی eSpeak NG هستند و موسیقی ندارند. فایل‌های اصلی و متن کامل در `things/test-content/audio` و روش بازتولید در `things/test-content/generate-spoken-audio.py` قرار دارد. این فایل‌ها به نمونه‌های قبلی اضافه شده‌اند و بازتولیدکنندهٔ قدیمی `scripts/generate-demo-assets.py` آن‌ها را تغییر نمی‌دهد.
+
+| فایل | مدت تقریبی | کاربرد |
+|---|---|---|
+| `test-playback-start.mp3` | ۲۳ ثانیه | شروع پخش |
+| `test-playback-pause.mp3` | ۲۷ ثانیه | مکث و ادامه |
+| `test-playback-seek.mp3` | ۳۵ ثانیه | جلو و عقب رفتن |
+| `test-playback-speed.mp3` | ۳۱ ثانیه | تغییر سرعت |
+| `test-playback-replay.mp3` | ۲۱ ثانیه | پایان و پخش دوباره |
+| `test-playback-long.mp3` | ۴۳ ثانیه | ترکیب کنترل‌ها |
+
+در جست‌وجوی اپ عبارت «تستی» را وارد کنید. نمونه‌های محلی در پیشرفت یا آمار سرور دخالت ندارند.
+
 These are original synthetic soundscapes and geometric cover illustrations created
 for Shenook's sample pages. They contain no narration, music recording, external
 photo, or third-party sample. All media is bundled locally and needs no network

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
 import type { DiscoveryPageCard, HomeFeedSection } from '../../api/types';
 import { persianNumber } from '../../content/editorial';
 import { theme } from '../../theme';
@@ -29,6 +29,8 @@ function CatalogPageWindow({ sourceKey, sourceType, onOpenPage }: { sourceKey: s
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hasMore, setHasMore] = useState(false);
+  const [legacyCatalog, setLegacyCatalog] = useState(false);
+  const useLegacyCatalog = useRef(false);
   const nextOffset = useRef(0);
   const requestSequence = useRef(0);
   const mounted = useRef(false);
@@ -46,10 +48,25 @@ function CatalogPageWindow({ sourceKey, sourceType, onOpenPage }: { sourceKey: s
       if (sourceType === 'category') {
         result = await api.listCategoryPages(sourceKey, PAGE_SIZE, offset);
       } else {
-        const feed = await api.getHomeFeed(PAGE_SIZE, offset);
-        const section = feed.sections.find((item) => item.key === sourceKey);
-        if (!section) throw new Error('The requested feed section is unavailable.');
-        result = section.items;
+        const loadFeed = async (): Promise<DiscoveryPageCard[]> => {
+          if (!useLegacyCatalog.current) {
+            try {
+              const feed = await api.getHomeFeed(PAGE_SIZE, offset);
+              const section = feed.sections.find((item) => item.key === sourceKey);
+              if (!section) throw new Error('این بخش در فهرست سرور وجود ندارد.');
+              return section.items;
+            } catch (e) {
+              if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 501)) throw e;
+              useLegacyCatalog.current = true;
+            }
+          }
+          const pages = await api.listPages(undefined, undefined, undefined, PAGE_SIZE, offset);
+          if (mounted.current && request === requestSequence.current) setLegacyCatalog(true);
+          return pages.map((page) => ({
+            pageId: page.id, title: page.title, coverImageUrl: page.cover, subscriberCount: page.subscriberCount, categoryId: null, categoryName: null,
+          }));
+        };
+        result = await loadFeed();
       }
       if (!mounted.current || request !== requestSequence.current) return;
       nextOffset.current = offset + result.length;
@@ -82,6 +99,7 @@ function CatalogPageWindow({ sourceKey, sourceType, onOpenPage }: { sourceKey: s
   const pageRows = useMemo(() => pages.map((page) => <CatalogPageRow key={page.pageId} page={page} onOpenPage={onOpenPage} />), [pages, onOpenPage]);
 
   return <View style={styles.container}>
+    {legacyCatalog ? <Text style={styles.statusText}>این سرور فهرست تازه‌ترین صفحه‌ها را ارائه می‌کند؛ رتبه‌بندی این بخش در دسترس نیست.</Text> : null}
     {pageRows}
 
     {loading ? (
@@ -160,9 +178,9 @@ const styles = StyleSheet.create({
   skeletonList: { gap: 10, paddingHorizontal: 20 },
   skeletonRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: theme.colors.surface, padding: 11, borderRadius: theme.radius.card, marginBottom: 11 },
   skeletonCopy: { flex: 1, minWidth: 0 },
-  pageRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, minHeight: 90, backgroundColor: theme.colors.surfaceSoft, padding: 11, borderRadius: theme.radius.card, marginBottom: 11 },
+  pageRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, minHeight: 90, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, padding: 11, borderRadius: theme.radius.card, marginBottom: 11 },
   cover: { width: 64, height: 68, borderRadius: theme.radius.sm, resizeMode: 'cover' },
-  coverFallback: { backgroundColor: '#D8EDF0', alignItems: 'center', justifyContent: 'center' },
+  coverFallback: { backgroundColor: theme.colors.tealTint, alignItems: 'center', justifyContent: 'center' },
   pageCopy: { flex: 1, minWidth: 0 },
   pageTitle: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 24, color: theme.colors.ink, textAlign: 'right' },
   pageMeta: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 22, color: theme.colors.muted, textAlign: 'right', marginTop: 3 },
@@ -172,9 +190,9 @@ const styles = StyleSheet.create({
   errorText: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 25, color: theme.colors.coralDeep, textAlign: 'right' },
   retryButton: { flexDirection: 'row-reverse', alignSelf: 'flex-end', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 4, marginTop: 4 },
   retryText: { fontFamily: theme.fontBold, fontSize: 12, color: theme.colors.coralDeep },
-  emptyState: { alignItems: 'center', gap: 10, padding: 24, backgroundColor: '#ECF2F0', borderRadius: theme.radius.card },
+  emptyState: { alignItems: 'center', gap: 10, padding: 24, backgroundColor: theme.colors.tealTint, borderRadius: theme.radius.card },
   emptyTitle: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 25, color: theme.colors.teal, textAlign: 'center' },
-  loadMore: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: theme.radius.pill, backgroundColor: '#E7EFEC', marginTop: 5 },
+  loadMore: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: theme.radius.pill, backgroundColor: theme.colors.tealTint, marginTop: 5 },
   loadMoreText: { fontFamily: theme.fontBold, fontSize: 12, color: theme.colors.teal },
   pressed: { opacity: 0.7 },
 });

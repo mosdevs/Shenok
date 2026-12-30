@@ -11,8 +11,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "dev.shenok.mobile",
       "infoPlist": {
-        "NSCameraUsageDescription": "Shenok uses the camera to scan printed audio waveforms.",
-        "NSPhotoLibraryUsageDescription": "Choose a photo of a printed Shenok waveform to identify its audio."
+        "NSCameraUsageDescription": "شنوک برای اسکن موج صوتی چاپ‌شده از دوربین استفاده می‌کند.",
+        "NSPhotoLibraryUsageDescription": "تصویر موج صوتی شنوک را برای شناسایی صدا از گالری انتخاب کنید."
       }
     },
     "android": {
@@ -35,8 +35,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo of a printed Shenok waveform to identify its audio.",
-          "cameraPermission": "Take a photo of a printed Shenok waveform to identify its audio.",
+          "photosPermission": "تصویر موج صوتی شنوک را برای شناسایی صدا از گالری انتخاب کنید.",
+          "cameraPermission": "برای شناسایی صدا، از موج صوتی چاپ‌شدهٔ شنوک عکس بگیرید.",
           "microphonePermission": false
         }
       ],

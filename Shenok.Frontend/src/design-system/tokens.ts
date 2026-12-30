@@ -1,13 +1,12 @@
 // AstryxDesign — design system for Shenok mobile.
-// All visual decisions in the app flow through these tokens. Keep the palette
-// and tone identical to the shipped Stitch-inspired design; only formalize it
-// so every screen, component, and sheet reads as one system.
+// Shared tokens preserve the warm Stitch-inspired identity while keeping
+// screens, components and sheets visually consistent.
 //
 // Layout note: Shenok is a Persian (RTL) app. Row layouts use 'row-reverse'
 // and text uses textAlign: 'right' unless a field explicitly opts out.
 export const astryxDesign = {
   name: 'AstryxDesign',
-  version: '1.0.0',
+  version: '1.1.0',
   direction: 'rtl' as const,
 
   fonts: {
@@ -15,31 +14,31 @@ export const astryxDesign = {
     bold: 'VazirmatnBold',
   } as const,
 
-  // Palette — shipped visual language (unchanged hues).
+  // Warm paper, deep teal and terracotta keep text and actions distinct.
   colors: {
     // Surface
-    background: '#FCF9F8', // app canvas / sheet backgrounds
+    background: '#F5F1EA', // app canvas / sheet backgrounds
     surface: '#FFFFFF', // cards, inputs, dock
-    surfaceSoft: '#F6F3F2', // secondary surfaces, disabled/quiet states
-    surfaceRaised: '#F0EDED', // elevated containers
+    surfaceSoft: '#EDE8DE', // secondary surfaces, disabled/quiet states
+    surfaceRaised: '#DFE6E1', // elevated containers
 
     // Ink
-    ink: '#1C1B1B', // primary text
-    inkSoft: '#4A403C', // secondary text
-    muted: '#756964', // auxiliary text and icons
+    ink: '#192F31', // primary text
+    inkSoft: '#405553', // secondary text
+    muted: '#52625A', // readable on both warm and cool tinted surfaces
 
     // Lines
-    line: '#E3BEB6', // hairlines and borders
+    line: '#D6D0C5', // neutral hairlines and borders; errors use the semantic color
 
     // Brand
-    coral: '#FF5E36', // primary action / active state
-    coralDeep: '#B42901', // primary on dark / emphasis
-    coralTint: '#FFDAD2', // primary soft background
+    coral: '#C74325', // accessible with white labels
+    coralDeep: '#A3321D', // primary emphasis
+    coralTint: '#F8DBCD', // primary soft background
     onPrimary: '#FFFFFF', // text/icon on coral
 
-    teal: '#366572', // secondary brand
-    tealDeep: '#1D4E5B', // secondary emphasis
-    tealTint: '#B8E7F7', // secondary soft background
+    teal: '#205A61', // secondary brand
+    tealDeep: '#123F46', // secondary emphasis
+    tealTint: '#D9EDE9', // secondary soft background
     onTeal: '#FFFFFF', // text/icon on teal
 
     error: '#BA1A1A', // destructive text and icons

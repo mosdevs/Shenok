@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api, ApiError, saveSession } from '../api/client';
+import { api, messageFor } from '../api/client';
 import { ActionButton, BrandMark, Card, Field, InlineMessage } from '../components/ui';
 import { theme } from '../theme';
 import type { AuthTokens, RegisterBody } from '../api/types';
 
 type AuthMode = 'login' | 'register' | 'otp';
 type OtpPurpose = 'register' | 'login';
+type OtpContact = { email: string | null; phoneNumber: string | null };
 
-export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: AuthTokens) => void }) {
+export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: AuthTokens) => void | Promise<void> }) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [identifierType, setIdentifierType] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
@@ -18,15 +19,15 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
   const [displayName, setDisplayName] = useState('');
   const [code, setCode] = useState('');
   const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('login');
+  const [otpContact, setOtpContact] = useState<OtpContact>({ email: null, phoneNumber: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const identifier = identifierType === 'email' ? email.trim() : phone.trim();
+  const identifier = identifierType === 'email' ? email.trim() : normalizeDigits(phone.trim());
 
   const emailOnlyPasswordRequired = useMemo(() => Boolean(email.trim()) && !phone.trim(), [email, phone]);
 
   async function acceptTokens(tokens: AuthTokens) {
-    await saveSession(tokens);
-    onAuthenticated(tokens);
+    await onAuthenticated(tokens);
   }
 
   async function submitLogin() {
@@ -48,10 +49,14 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
     try {
       const body: RegisterBody = {
         username: username.trim(), displayName: displayName.trim(),
-        email: email.trim() || null, phoneNumber: phone.trim() || null,
+        email: email.trim() || null, phoneNumber: normalizeDigits(phone.trim()) || null,
         password: password || null,
       };
       await api.register(body);
+      // Registration sends the code to the phone when both contacts exist.
+      setOtpContact(body.phoneNumber
+        ? { email: null, phoneNumber: body.phoneNumber }
+        : { email: body.email || null, phoneNumber: null });
       setOtpPurpose('register');
       setMode('otp');
       setError('کد تایید برای روش ارتباطی ثبت‌شده ارسال شد.');
@@ -62,11 +67,15 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
     setError('');
     setBusy(true);
     try {
-      await api.requestOtp({
+      const contact = {
         email: identifierType === 'email' ? identifier : null,
         phoneNumber: identifierType === 'phone' ? identifier : null,
+      };
+      await api.requestOtp({
+        ...contact,
         purpose: 'login',
       });
+      setOtpContact(contact);
       setOtpPurpose('login');
       setMode('otp');
       setError('کد یک‌بارمصرف ارسال شد.');
@@ -78,9 +87,8 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
     setBusy(true);
     try {
       const tokens = await api.confirmOtp({
-        email: email.trim() || null,
-        phoneNumber: phone.trim() || null,
-        code: code.trim(),
+        ...otpContact,
+        code: normalizeDigits(code.trim()),
         purpose: otpPurpose,
       });
       await acceptTokens(tokens);
@@ -93,7 +101,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
 
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}><BrandMark /><Text style={styles.wave}>⌁  ≈  ⌁</Text><Text style={styles.title}>{mode === 'register' ? 'به دنیای شنوک بپیوندید' : mode === 'otp' ? 'تایید هویت' : 'به شنوک خوش آمدید'}</Text><Text style={styles.subtitle}>پادکست‌ها و کتاب‌های صوتی برای لحظه‌های شنیدنی</Text></View>
+      <View style={styles.header}><BrandMark /><Text accessibilityRole="header" style={styles.title}>{mode === 'register' ? 'به دنیای شنوک بپیوندید' : mode === 'otp' ? 'تایید هویت' : 'به شنوک خوش آمدید'}</Text><Text style={styles.subtitle}>پادکست‌ها و کتاب‌های صوتی برای لحظه‌های شنیدنی</Text></View>
       <Card style={styles.form}>
         {mode === 'register' ? <>
           <Field label="نام کاربری" value={username} onChangeText={setUsername} placeholder="نام کاربری" autoCapitalize="none" />
@@ -103,28 +111,28 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
           <Field label={`رمز عبور${emailOnlyPasswordRequired ? ' · الزامی' : ' · اختیاری برای موبایل'}`} value={password} onChangeText={setPassword} placeholder="حداقل ۸ کاراکتر" secureTextEntry />
           <Text style={styles.hint}>رمز باید شامل حرف بزرگ، حرف کوچک و عدد باشد. برای ثبت‌نام حداقل ایمیل یا موبایل را وارد کنید.</Text>
           <ActionButton label={busy ? 'در حال ثبت‌نام…' : 'ایجاد حساب کاربری'} onPress={submitRegister} disabled={busy} />
-          <Text style={styles.switchText} onPress={() => changeMode('login')}>حساب دارید؟ <Text style={styles.link}>ورود</Text></Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="حساب دارید؟ ورود" onPress={() => changeMode('login')} style={({ pressed }) => [styles.switchAction, pressed && styles.togglePressed]}><Text style={styles.switchText}>حساب دارید؟ <Text style={styles.link}>ورود</Text></Text></Pressable>
         </> : mode === 'otp' ? <>
           <Text style={styles.formTitle}>کد تایید ۶ رقمی را وارد کنید</Text>
-          <Text style={styles.hint}>کد برای {email.trim() || phone.trim() || 'روش ارتباطی ثبت‌شده'} ارسال شده است.</Text>
+          <Text style={styles.hint}>کد برای {otpContact.phoneNumber || otpContact.email || 'روش ارتباطی ثبت‌شده'} ارسال شده است.</Text>
           <Field label="کد تایید" value={code} onChangeText={setCode} placeholder="------" keyboardType="number-pad" maxLength={6} rightToLeft={false} />
           <ActionButton label={busy ? 'در حال بررسی…' : 'تایید و ادامه'} onPress={confirmCode} disabled={busy || code.trim().length !== 6} />
-          <Text style={styles.switchText} onPress={() => changeMode(otpPurpose === 'register' ? 'register' : 'login')}>بازگشت</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="بازگشت" onPress={() => changeMode(otpPurpose === 'register' ? 'register' : 'login')} style={({ pressed }) => [styles.switchAction, pressed && styles.togglePressed]}><Text style={styles.switchText}>بازگشت</Text></Pressable>
         </> : <>
           <View style={styles.toggleRow}>
-            <Pressable onPress={() => setIdentifierType('phone')} style={({ pressed }) => [pressed && styles.togglePressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="موبایل" aria-pressed={identifierType === 'phone'} accessibilityState={{ selected: identifierType === 'phone' }} onPress={() => { setIdentifierType('phone'); setError(''); }} style={({ pressed }) => [styles.toggleButton, identifierType === 'phone' && styles.toggleButtonActive, pressed && styles.togglePressed]}>
               <Text style={[styles.toggle, identifierType === 'phone' && styles.toggleActive]}>موبایل</Text>
             </Pressable>
-            <Pressable onPress={() => setIdentifierType('email')} style={({ pressed }) => [pressed && styles.togglePressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="ایمیل" aria-pressed={identifierType === 'email'} accessibilityState={{ selected: identifierType === 'email' }} onPress={() => { setIdentifierType('email'); setError(''); }} style={({ pressed }) => [styles.toggleButton, identifierType === 'email' && styles.toggleButtonActive, pressed && styles.togglePressed]}>
               <Text style={[styles.toggle, identifierType === 'email' && styles.toggleActive]}>ایمیل</Text>
             </Pressable>
           </View>
-          <Field label={identifierType === 'email' ? 'ایمیل' : 'شماره موبایل'} value={identifierType === 'email' ? email : phone} onChangeText={identifierType === 'email' ? setEmail : setPhone} placeholder={identifierType === 'email' ? 'name@example.com' : '09…'} keyboardType={identifierType === 'email' ? 'email-address' : 'phone-pad'} rightToLeft={identifierType !== 'email'} />
+          <Field label={identifierType === 'email' ? 'ایمیل' : 'شماره موبایل'} value={identifierType === 'email' ? email : phone} onChangeText={identifierType === 'email' ? setEmail : setPhone} placeholder={identifierType === 'email' ? 'name@example.com' : '09…'} keyboardType={identifierType === 'email' ? 'email-address' : 'phone-pad'} rightToLeft={false} autoCapitalize="none" autoCorrect={false} />
           <Field label="رمز عبور" value={password} onChangeText={setPassword} placeholder="رمز عبور" secureTextEntry />
           <ActionButton label={busy ? 'در حال ورود…' : 'ورود به حساب'} onPress={submitLogin} disabled={busy || !identifier || !password} />
-          <View style={styles.divider}><View style={styles.rule} /><Text style={styles.hint}>یا</Text><View style={styles.rule} /></View>
+          <View style={styles.divider}><View style={styles.rule} /><Text style={styles.dividerLabel}>یا</Text><View style={styles.rule} /></View>
           <ActionButton label="ورود با کد یک‌بارمصرف" variant="secondary" onPress={requestLoginCode} disabled={busy || !identifier} />
-          <Text style={styles.switchText} onPress={() => changeMode('register')}>حساب ندارید؟ <Text style={styles.link}>ثبت‌نام کنید</Text></Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="حساب ندارید؟ ثبت‌نام کنید" onPress={() => changeMode('register')} style={({ pressed }) => [styles.switchAction, pressed && styles.togglePressed]}><Text style={styles.switchText}>حساب ندارید؟ <Text style={styles.link}>ثبت‌نام کنید</Text></Text></Pressable>
         </>}
         {error ? <InlineMessage message={error} error={!error.includes('ارسال') && !error.includes('ثبت‌شده')} /> : null}
       </Card>
@@ -133,32 +141,30 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
   </KeyboardAvoidingView>;
 }
 
-function messageFor(error: unknown): string {
-  if (error instanceof ApiError) {
-    const fields = error.problem.errors;
-    const fieldText = fields ? Object.values(fields).flat().join(' · ') : '';
-    return fieldText || error.message || 'درخواست انجام نشد.';
-  }
-  return error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد.';
+function normalizeDigits(value: string): string {
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06f0 : 0x0660)));
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 48, paddingBottom: 28, justifyContent: 'center' },
-  header: { alignItems: 'center', marginBottom: 23 },
-  wave: { color: theme.colors.coral, fontSize: 33, fontWeight: '800', marginTop: 20, marginBottom: 10 },
-  title: { color: theme.colors.ink, fontSize: 26, fontWeight: '800', textAlign: 'center' },
-  subtitle: { color: theme.colors.muted, fontSize: 14, textAlign: 'center', marginTop: 7, lineHeight: 22 },
-  form: { padding: 19 },
-  formTitle: { color: theme.colors.ink, fontSize: 17, fontWeight: '800', textAlign: 'right', marginBottom: 8 },
-  hint: { color: theme.colors.muted, fontSize: 12, lineHeight: 19, textAlign: 'right', marginBottom: 12 },
-  toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: 16, padding: 4, marginBottom: 16 },
-  toggle: { flex: 1, textAlign: 'center', paddingVertical: 10, borderRadius: 13, color: theme.colors.muted, fontWeight: '700' },
-  toggleActive: { backgroundColor: theme.colors.white, color: theme.colors.teal },
+  content: { flexGrow: 1, paddingHorizontal: theme.spacing.page, paddingVertical: theme.spacing.xl, justifyContent: 'center' },
+  header: { width: '100%', maxWidth: 460, alignSelf: 'center', alignItems: 'center', marginBottom: theme.spacing.lg, backgroundColor: theme.colors.tealTint, paddingHorizontal: 20, paddingVertical: 24, borderRadius: theme.radius.panel },
+  title: { fontFamily: theme.fontBold, color: theme.colors.tealDeep, fontSize: 25, lineHeight: 40, textAlign: 'center', marginTop: theme.spacing.lg },
+  subtitle: { fontFamily: theme.fontRegular, color: theme.colors.tealDeep, fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 24 },
+  form: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.line },
+  formTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 17, lineHeight: 28, textAlign: 'right', marginBottom: 8 },
+  hint: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, lineHeight: 22, textAlign: 'right', marginBottom: 16 },
+  toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.md, padding: 4, marginBottom: 20, gap: 4 },
+  toggleButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: 'transparent' },
+  toggleButtonActive: { backgroundColor: theme.colors.tealDeep, borderColor: theme.colors.tealDeep, ...theme.elevation.sm },
+  toggle: { fontFamily: theme.fontBold, textAlign: 'center', paddingVertical: 8, color: theme.colors.muted, fontSize: 14, lineHeight: 24 },
+  toggleActive: { color: theme.colors.onTeal },
   togglePressed: { opacity: 0.8 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12 },
-  rule: { flex: 1, height: 1, backgroundColor: '#E9DFDC' },
-  switchText: { color: theme.colors.muted, textAlign: 'center', fontSize: 14, marginTop: 17, fontWeight: '600' },
-  link: { color: theme.colors.teal, fontWeight: '800' },
-  legal: { color: theme.colors.muted, fontSize: 11, textAlign: 'center', marginTop: 18 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 16 },
+  dividerLabel: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, lineHeight: 20 },
+  rule: { flex: 1, height: 1, backgroundColor: theme.colors.surfaceRaised },
+  switchAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12, borderRadius: theme.radius.sm },
+  switchText: { fontFamily: theme.fontRegular, color: theme.colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 24 },
+  link: { fontFamily: theme.fontBold, color: theme.colors.coralDeep },
+  legal: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, lineHeight: 20, textAlign: 'center', marginTop: 20 },
 });

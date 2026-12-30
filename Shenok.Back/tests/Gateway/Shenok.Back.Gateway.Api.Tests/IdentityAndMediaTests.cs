@@ -69,34 +69,71 @@ public sealed class IdentityProxyTests(GatewayApiFixture api)
     }
 
     [Fact]
-    public async Task Refresh_without_a_token_is_401_and_is_not_forwarded()
+    public async Task Refresh_without_an_access_token_is_forwarded_to_Identity()
     {
         var before = api.Identity.Calls;
+        try
+        {
+            api.Identity.Handle = _ => Json(HttpStatusCode.OK, "{\"accessToken\":\"next\"}");
+            using var response = await api.SendAsync(
+                HttpMethod.Post,
+                "/refresh",
+                content: JsonContent.Create(new { refreshToken = "stored-token" }));
 
-        using var response = await api.SendAsync(
-            HttpMethod.Post,
-            "/refresh",
-            content: JsonContent.Create(new { refreshToken = "stored-token" }));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal(before, api.Identity.Calls);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(before + 1, api.Identity.Calls);
+            Assert.Contains("stored-token", api.Identity.History[^1].Body, StringComparison.Ordinal);
+            Assert.False(api.Identity.Headers.ContainsKey(InternalCaller.UserIdHeader));
+        }
+        finally
+        {
+            api.Identity.Handle = null;
+        }
     }
 
     [Fact]
-    public async Task Unverified_refresh_is_403_and_is_not_forwarded()
+    public async Task Refresh_rejection_by_Identity_is_preserved()
     {
         var before = api.Identity.Calls;
         var token = TestTokens.Create(Guid.NewGuid(), verified: "false");
+        const string problem = "{\"status\":403,\"detail\":\"An unverified account cannot refresh a session.\"}";
+        try
+        {
+            api.Identity.Handle = _ => Json(HttpStatusCode.Forbidden, problem, "application/problem+json");
+            using var response = await api.SendAsync(
+                HttpMethod.Post,
+                "/refresh",
+                bearer: token,
+                content: JsonContent.Create(new { refreshToken = "stored-token" }));
 
-        using var response = await api.SendAsync(
-            HttpMethod.Post,
-            "/refresh",
-            bearer: token,
-            content: JsonContent.Create(new { refreshToken = "stored-token" }));
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal(problem, await response.Content.ReadAsStringAsync());
+            Assert.Equal(before + 1, api.Identity.Calls);
+        }
+        finally
+        {
+            api.Identity.Handle = null;
+        }
+    }
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("The caller is not verified.", (await ApiJson.ReadAsync(response)).GetProperty("detail").GetString());
-        Assert.Equal(before, api.Identity.Calls);
+    [Fact]
+    public async Task Refresh_with_an_expired_access_token_still_reaches_Identity()
+    {
+        var token = TestTokens.Create(Guid.NewGuid(), expires: DateTime.UtcNow.AddHours(-1));
+        try
+        {
+            api.Identity.Handle = _ => Json(HttpStatusCode.OK, "{\"accessToken\":\"next\"}");
+            using var response = await api.SendAsync(HttpMethod.Post, "/refresh", bearer: token,
+                content: JsonContent.Create(new { refreshToken = "stored-token" }));
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("/refresh", api.Identity.History[^1].Target);
+            Assert.False(api.Identity.Headers.ContainsKey(InternalCaller.UserIdHeader));
+        }
+        finally
+        {
+            api.Identity.Handle = null;
+        }
     }
 
     [Fact]
@@ -344,6 +381,34 @@ public sealed class CreatorAndMediaTests(GatewayApiFixture api)
             var call = api.Content.History.Skip(before).Single();
             Assert.Contains("/internal/playback", call.Target, StringComparison.Ordinal);
             Assert.DoesNotContain("waveformId", call.Body, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Clear();
+        }
+    }
+
+    [Fact]
+    public async Task Playlist_media_urls_use_the_device_origin_and_keep_the_signed_path_and_query()
+    {
+        var voiceId = Guid.NewGuid();
+        var future = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds();
+        var playlist = PlaybackPaths.Playlist(string.Empty, voiceId);
+        var signature = PlaybackSignature.Sign(GatewayTestSettings.PlaybackKey, playlist, future);
+        var segment = $"/audio/{voiceId:D}/segments/a%20b.ts?exp=4102444800&sig=unchanged";
+        var init = $"/audio/{voiceId:D}/segments/init.mp4?exp=4102444800&sig=also-unchanged";
+        var source = $"#EXTM3U\n#EXT-X-MAP:URI=\"{GatewayTestSettings.PlaybackUrl}{init}\"\n{GatewayTestSettings.PlaybackUrl}{segment}\nhttps://other.example/audio/external.ts\n";
+        var expected = $"#EXTM3U\n#EXT-X-MAP:URI=\"{init}\"\n{segment}\nhttps://other.example/audio/external.ts\n";
+        try
+        {
+            api.Content.Handle = _ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { playlist = source, expiresUnixSeconds = 4102444800L })
+            };
+            using var response = await api.SendAsync(HttpMethod.Get, $"{playlist}?exp={future}&sig={signature}");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(expected, await response.Content.ReadAsStringAsync());
         }
         finally
         {

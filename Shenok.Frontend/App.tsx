@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { MainApp } from './src/screens/MainApp';
-import { clearSession, loadStoredSession, saveSession } from './src/api/client';
+import { clearSession, lastStorageErrorSnapshot, loadStoredSession, saveSession, subscribeToSession } from './src/api/client';
 import type { AuthTokens } from './src/api/types';
 import { theme } from './src/theme';
 
@@ -17,17 +17,24 @@ export default function App() {
   const [tokens, setTokens] = useState<AuthTokens | null>(null);
 
   useEffect(() => {
-    loadStoredSession().then(setTokens).catch(() => setTokens(null)).finally(() => setReady(true));
+    let mounted = true;
+    const unsubscribe = subscribeToSession((next) => { if (mounted) setTokens(next); });
+    loadStoredSession()
+      .then((stored) => { if (mounted) setTokens(stored); })
+      .catch(() => { if (mounted) setTokens(null); })
+      .finally(() => { if (mounted) setReady(true); });
+    return () => { mounted = false; unsubscribe(); };
   }, []);
 
   async function authenticated(next: AuthTokens) {
     await saveSession(next);
-    setTokens(next);
+    if (lastStorageErrorSnapshot()) {
+      Alert.alert('ذخیرهٔ ورود انجام نشد', 'ورود فعلی برقرار است، اما پس از بستن برنامه ممکن است لازم باشد دوباره وارد شوید.');
+    }
   }
 
   async function signedOut() {
     await clearSession();
-    setTokens(null);
   }
 
   if (!ready || (!fontsLoaded && !fontError)) {
@@ -43,8 +50,8 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  canvas: { flex: 1, backgroundColor: '#F4EFEB' },
-  root: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', backgroundColor: theme.colors.background },
+  canvas: { flex: 1, backgroundColor: theme.colors.tealDeep },
+  root: { flex: 1, width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', backgroundColor: theme.colors.background },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background, gap: 12 },
-  loadingText: { color: theme.colors.muted, fontSize: 14 },
+  loadingText: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 14 },
 });

@@ -33,9 +33,7 @@ internal static class GatewayHost
         {
             options.AddPolicy("ExpoWebDev", policy =>
             {
-                policy.SetIsOriginAllowed(origin =>
-                        Uri.TryCreate(origin, UriKind.Absolute, out var uri)
-                        && uri.Host is "localhost" or "127.0.0.1")
+                policy.SetIsOriginAllowed(ExpoDevelopmentOrigin.IsAllowed)
                     .AllowAnyHeader()
                     .AllowAnyMethod();
             });

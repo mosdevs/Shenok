@@ -37,11 +37,16 @@ export function CreatorScreen({ onBack }: CreatorScreenProps) {
   }, [title, description]);
 
   const pickVoice = useCallback(async () => {
-    const picked = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true, multiple: false });
-    if (!picked.canceled && picked.assets[0]) {
-      const asset = picked.assets[0];
-      setFile({ uri: asset.uri, name: asset.name || 'audio.mp3', type: asset.mimeType || 'audio/mpeg' });
-    }
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true, multiple: false });
+      if (!picked.canceled && picked.assets[0]) {
+        const asset = picked.assets[0];
+        if (asset.size !== undefined && asset.size > 100 * 1024 * 1024) {
+          setFile(null); setMessage('حجم فایل صوتی باید حداکثر ۱۰۰ مگابایت باشد.'); return;
+        }
+        setFile({ uri: asset.uri, name: asset.name || 'audio.mp3', type: asset.mimeType || 'audio/mpeg' });
+      }
+    } catch (e) { setMessage(messageFor(e)); }
   }, []);
 
   const upload = useCallback(async () => {
@@ -152,8 +157,8 @@ export function CreatorScreen({ onBack }: CreatorScreenProps) {
       <SectionTitle title={`ترتیب قسمت‌ها · ${voices.length}`} />
       {voices.map((voice, index) => <View key={voice.id} style={styles.creatorVoiceRow}>
         <View style={styles.rowText}><Text style={styles.rowTitle}>{voice.title}</Text><Text style={styles.rowMeta}>{voice.id.slice(0, 8)} · {formatTime(voice.duration || 0)}</Text></View>
-        <Pressable onPress={() => moveVoice(index, 1)}><Text style={styles.link}>↓</Text></Pressable>
-        <Pressable onPress={() => moveVoice(index, -1)}><Text style={styles.link}>↑</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`جابجایی ${voice.title} به پایین`} style={styles.reorderButton} onPress={() => moveVoice(index, 1)}><Text style={styles.link}>↓</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`جابجایی ${voice.title} به بالا`} style={styles.reorderButton} onPress={() => moveVoice(index, -1)}><Text style={styles.link}>↑</Text></Pressable>
       </View>)}
       {voices.length ? <ActionButton label="ذخیره ترتیب قسمت‌ها" variant="secondary" onPress={saveOrder} disabled={busy} style={{ marginBottom: 12 }} /> : null}
       <Field label="شناسه قسمت موجود" value={existingVoiceId} onChangeText={setExistingVoiceId} placeholder="GUID" rightToLeft={false} />
@@ -182,12 +187,13 @@ function formatTime(seconds: number): string {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
-  creatorVoiceRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: '#F1E9E6' },
-  rowText: { flex: 1 },
-  rowTitle: { color: theme.colors.ink, fontSize: 15, fontWeight: '800', textAlign: 'right' },
-  rowMeta: { color: theme.colors.muted, fontSize: 12, textAlign: 'right', lineHeight: 18 },
-  link: { color: theme.colors.teal, fontWeight: '800', fontSize: 13, textAlign: 'right', marginTop: 8 },
-  idText: { color: theme.colors.muted, fontSize: 11, textAlign: 'right', marginTop: 10 },
+  creatorVoiceRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: theme.colors.line },
+  rowText: { flex: 1, minWidth: 0 },
+  reorderButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.tealTint, borderRadius: theme.radius.sm },
+  rowTitle: { color: theme.colors.ink, fontSize: 15, fontFamily: theme.fontBold, textAlign: 'right' },
+  rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', lineHeight: 18 },
+  link: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 17, textAlign: 'center' },
+  idText: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 11, textAlign: 'right', marginTop: 10 },
 });

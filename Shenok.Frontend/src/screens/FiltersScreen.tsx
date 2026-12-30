@@ -16,15 +16,18 @@ function toCategoryTile(category: CatalogCategory, index: number): HomeCategory 
 export function FiltersScreen({ onBack, onOpenCategory }: { onBack: () => void; onOpenCategory: (category: HomeCategory, live: boolean) => void }) {
   const [categories, setCategories] = useState<readonly HomeCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [liveCatalog, setLiveCatalog] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
     api.listCategories().then((items) => {
       const tiles = items.length ? items.map(toCategoryTile) : homeCategories;
       setCategories(tiles);
+      setLiveCatalog(items.length > 0);
       setLoading(false);
     }).catch(() => {
       setCategories(homeCategories);
+      setLiveCatalog(false);
       setLoading(false);
     });
   }, []);
@@ -40,10 +43,10 @@ export function FiltersScreen({ onBack, onOpenCategory }: { onBack: () => void; 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
       <ScreenHeader title="دنیای شنیدنی شما" onBack={onBack} />
-      <Text style={styles.description}>{categories.length ? 'موضوع دلخواهتان را از میان صفحه‌های منتشرشده انتخاب کنید.' : 'موضوع دلخواهتان را در ویترین انتخاب کنید. جستجوی پادکست‌های منتشرشده بر اساس نام انجام می‌شود.'}</Text>
+      <Text style={styles.description}>{liveCatalog ? 'موضوع دلخواهتان را از میان صفحه‌های منتشرشده انتخاب کنید.' : 'موضوع دلخواهتان را در ویترین انتخاب کنید. جستجوی پادکست‌های منتشرشده بر اساس نام انجام می‌شود.'}</Text>
       <View style={styles.categoryGrid}>
         {categories.map((category) => (
-          <CategoryTile key={category.id} category={category} onPress={() => onOpenCategory(category, categories.some((item) => item.id === category.id))} />
+          <CategoryTile key={category.id} category={category} onPress={() => onOpenCategory(category, liveCatalog)} />
         ))}
       </View>
     </ScrollView>
@@ -51,8 +54,8 @@ export function FiltersScreen({ onBack, onOpenCategory }: { onBack: () => void; 
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
-  description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 27, color: theme.colors.muted, textAlign: 'right', marginVertical: 12 },
+  description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 27, color: theme.colors.tealDeep, textAlign: 'right', marginVertical: 12, padding: 16, backgroundColor: theme.colors.tealTint, borderRadius: theme.radius.md },
   categoryGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 11, marginBottom: 2 },
 });

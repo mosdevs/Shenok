@@ -1,0 +1,535 @@
+--- a/Shenok.Frontend/App.tsx
++++ b/Shenok.Frontend/App.tsx
+@@ -51,7 +51,7 @@
+ 
+ const styles = StyleSheet.create({
+   canvas: { flex: 1, backgroundColor: '#F4EFEB' },
+-  root: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center', backgroundColor: theme.colors.background },
++  root: { flex: 1, width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', backgroundColor: theme.colors.background },
+   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background, gap: 12 },
+-  loadingText: { color: theme.colors.muted, fontSize: 14 },
++  loadingText: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 14 },
+ });
+--- a/Shenok.Frontend/src/components/BottomDock.tsx
++++ b/Shenok.Frontend/src/components/BottomDock.tsx
+@@ -1,5 +1,5 @@
+ import React from 'react';
+-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
++import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ import { AppIcon, type AppIconName } from './AppIcon';
+ import { theme } from '../theme';
+@@ -25,6 +25,7 @@
+ 
+ export function BottomDock({ active, onSelect, onScan }: BottomDockProps) {
+   const insets = useSafeAreaInsets();
++  const compact = useWindowDimensions().width < 360;
+   const renderItem = (item: DockItem) => {
+     const selected = active === item.key;
+     return <Pressable
+@@ -32,11 +33,12 @@
+       accessibilityRole="tab"
+       accessibilityLabel={item.label}
+       accessibilityState={{ selected }}
++      aria-selected={selected}
+       onPress={() => onSelect(item.key)}
+-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
++      style={({ pressed }) => [styles.item, selected && styles.activeItem, pressed && styles.pressed]}
+     >
+-      <AppIcon name={item.icon} size={23} color={selected ? theme.colors.coral : theme.colors.muted} filled={selected && item.key === 'home'} />
+-      <Text numberOfLines={1} maxFontSizeMultiplier={1.35} style={[styles.label, selected && styles.activeLabel]}>{item.label}</Text>
++      <AppIcon name={item.icon} size={23} color={selected ? theme.colors.coralDeep : theme.colors.muted} filled={selected && item.key === 'home'} />
++      <Text numberOfLines={1} maxFontSizeMultiplier={1.35} style={[styles.label, selected && styles.activeLabel]}>{compact && item.key === 'library' ? 'کتابخانه' : item.label}</Text>
+     </Pressable>;
+   };
+ 
+@@ -58,13 +60,14 @@
+ }
+ 
+ const styles = StyleSheet.create({
+-  container: { width: '100%', paddingHorizontal: 20, paddingTop: 20, backgroundColor: theme.colors.background },
+-  dock: { width: '100%', maxWidth: 540, alignSelf: 'center', height: 76, flexDirection: 'row', ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }), alignItems: 'center', paddingHorizontal: 8, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.96)', shadowColor: '#462314', shadowOpacity: 0.09, shadowRadius: 22, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+-  item: { flex: 1, minWidth: 44, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 24 },
+-  label: { fontFamily: 'Vazirmatn', fontSize: 10, lineHeight: 18, textAlign: 'center', color: theme.colors.muted },
+-  activeLabel: { fontFamily: 'VazirmatnBold', color: theme.colors.coralDeep },
++  container: { width: '100%', paddingHorizontal: theme.spacing.page, paddingTop: 16, backgroundColor: theme.colors.background },
++  dock: { width: '100%', maxWidth: 540, alignSelf: 'center', height: theme.layout.dockHeight, flexDirection: 'row', ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }), alignItems: 'center', paddingHorizontal: 8, borderRadius: 40, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.surfaceRaised, ...theme.elevation.md },
++  item: { flex: 1, minWidth: 44, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 24 },
++  activeItem: { backgroundColor: theme.colors.errorTint },
++  label: { fontFamily: theme.fontRegular, fontSize: 11, lineHeight: 19, textAlign: 'center', color: theme.colors.muted },
++  activeLabel: { fontFamily: theme.fontBold, color: theme.colors.coralDeep },
+   scanSlot: { width: 72, alignItems: 'center', justifyContent: 'center' },
+-  scan: { width: 64, height: 64, transform: [{ translateY: -18 }], alignItems: 'center', justifyContent: 'center', borderRadius: 32, backgroundColor: theme.colors.coral, shadowColor: theme.colors.coral, shadowOpacity: 0.34, shadowRadius: 15, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
+-  pressed: { opacity: 0.65, backgroundColor: theme.colors.surfaceSoft },
++  scan: { width: 64, height: 64, transform: [{ translateY: -18 }], alignItems: 'center', justifyContent: 'center', borderRadius: 32, backgroundColor: theme.colors.coralDeep, ...theme.elevation.md },
++  pressed: { opacity: 0.75, backgroundColor: theme.colors.surfaceSoft },
+   scanPressed: { opacity: 0.85, transform: [{ translateY: -18 }, { scale: 0.94 }] },
+ });
+--- a/Shenok.Frontend/src/components/home/HomeCards.tsx
++++ b/Shenok.Frontend/src/components/home/HomeCards.tsx
+@@ -4,13 +4,13 @@
+ import { homeCategories, persianNumber, type EditorialItem, type HomeCategory } from '../../content/editorial';
+ import { theme } from '../../theme';
+ 
+-export const homeShadow = { shadowColor: '#462314', shadowOpacity: 0.055, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 2 };
++export const homeShadow = theme.elevation.sm;
+ 
+ export const RoundButton = React.memo(function RoundButton({ icon, label, onPress, accent = false, style }: {
+   icon: AppIconName; label: string; onPress: () => void; accent?: boolean; style?: StyleProp<ViewStyle>;
+ }) {
+   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={3} style={({ pressed }) => [s.roundButton, accent && s.roundAccent, style, pressed && s.pressed]}>
+-    <AppIcon name={icon} size={21} color={accent ? '#FFFFFF' : theme.colors.ink} filled={icon === 'play' || icon === 'pause'} />
++    <AppIcon name={icon} size={21} color={accent ? theme.colors.white : theme.colors.ink} filled={icon === 'play' || icon === 'pause'} />
+   </Pressable>;
+ });
+ 
+@@ -78,7 +78,7 @@
+ export const RankedRow = React.memo(function RankedRow({ rank, title, subtitle, image, detail, preview = false, onPress }: { rank: number; title: string; subtitle: string; image?: ImageSourcePropType; detail: string; preview?: boolean; onPress: () => void }) {
+   const tint = rank === 1 ? theme.colors.coralDeep : theme.colors.teal;
+   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${persianNumber(rank)}. ${title}`} style={({ pressed }) => [s.rankedCard, pressed && s.pressed]}>
+-    <View style={s.rankedMain}><Text style={[s.rank, { color: tint }]}>{persianNumber(String(rank).padStart(2, '0'))}</Text>
++    <View style={s.rankedMain}><Text numberOfLines={1} style={[s.rank, { color: tint }]}>{persianNumber(String(rank).padStart(2, '0'))}</Text>
+       {image ? <Image source={image} style={s.rankImage} accessibilityLabel={title} /> : <View style={[s.rankImage, s.rankFallback]}><AppIcon name="headphones" color={theme.colors.teal} /></View>}
+       <View style={s.rankCopy}><Text style={s.rankTitle} numberOfLines={2}>{title}</Text><Text style={s.rankSubtitle} numberOfLines={1}>{subtitle}</Text></View>
+       <View style={[s.rankArrow, { backgroundColor: rank === 1 ? theme.colors.coral : theme.colors.tealTint }]}><AppIcon name="chevron-left" size={22} color={rank === 1 ? '#FFFFFF' : theme.colors.teal} /></View>
+@@ -94,38 +94,38 @@
+ 
+ const s = StyleSheet.create({
+   pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
+-  roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#F0EDED', justifyContent: 'center', alignItems: 'center' },
+-  roundAccent: { backgroundColor: theme.colors.coral, shadowColor: theme.colors.coral, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+-  sectionHeading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 14 },
++  roundButton: { width: 44, height: 44, minWidth: 44, minHeight: 44, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surfaceRaised, justifyContent: 'center', alignItems: 'center' },
++  roundAccent: { backgroundColor: theme.colors.coralDeep, ...theme.elevation.sm },
++  sectionHeading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 },
+   headingCopy: { flex: 1 }, headingTitle: { flexDirection: 'row-reverse', alignItems: 'center', gap: 7 },
+-  headingIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFF0EB', justifyContent: 'center', alignItems: 'center' },
++  headingIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.errorTint, justifyContent: 'center', alignItems: 'center' },
+   sectionTitle: { fontFamily: theme.fontBold, fontSize: 18, lineHeight: 30, textAlign: 'right', color: theme.colors.ink, flexShrink: 1 },
+-  sectionSubtitle: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 21, textAlign: 'right', color: theme.colors.muted, marginTop: 3 },
++  sectionSubtitle: { fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22, textAlign: 'right', color: theme.colors.muted, marginTop: 3 },
+   sectionAction: { minHeight: 44, flexDirection: 'row-reverse', alignItems: 'center', gap: 5, paddingLeft: 2 },
+   actionLabel: { fontFamily: theme.fontBold, fontSize: 11, color: theme.colors.coralDeep },
+-  categoryTile: { width: '47.5%', flexDirection: 'row-reverse', alignItems: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 11, borderRadius: theme.radius.card, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F1EBE7', ...homeShadow, shadowOpacity: 0.025, elevation: 1 },
+-  categoryIcon: { height: 43, width: 43, borderRadius: 23, alignItems: 'center', justifyContent: 'center' }, categoryCopy: { flex: 1 },
++  categoryTile: { width: '47.5%', minHeight: 82, flexDirection: 'row-reverse', alignItems: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 11, borderRadius: theme.radius.card, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line },
++  categoryIcon: { height: 43, width: 43, borderRadius: 23, alignItems: 'center', justifyContent: 'center' }, categoryCopy: { flex: 1, minWidth: 0 },
+   categoryTitle: { fontFamily: theme.fontBold, fontSize: 12, lineHeight: 23, color: theme.colors.ink, textAlign: 'right' },
+-  categoryDetail: { fontFamily: theme.fonts.regular, fontSize: 10, lineHeight: 19, textAlign: 'right', color: theme.colors.muted },
+-  featureCard: { borderRadius: theme.radius.panel, padding: 11, backgroundColor: '#FFFFFF', ...homeShadow },
+-  featureImageWrap: { height: 222, borderRadius: 30, borderBottomLeftRadius: 42, overflow: 'hidden', backgroundColor: '#EAE7E7' }, featureImage: { height: '100%', width: '100%', resizeMode: 'cover' },
++  categoryDetail: { fontFamily: theme.fontRegular, fontSize: 11, lineHeight: 19, textAlign: 'right', color: theme.colors.muted },
++  featureCard: { borderRadius: theme.radius.panel, padding: 10, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, ...homeShadow },
++  featureImageWrap: { height: 222, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: theme.colors.surfaceRaised }, featureImage: { height: '100%', width: '100%', resizeMode: 'cover' },
+   imageShade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 50, backgroundColor: '#1C1B1B18' },
+-  imageBadge: { position: 'absolute', bottom: 12, right: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 5, backgroundColor: '#FFFFFFEB', borderRadius: 30, paddingVertical: 5, paddingHorizontal: 10 }, badgeText: { fontFamily: theme.fontBold, fontSize: 10, color: theme.colors.ink },
+-  featureOverline: { position: 'absolute', top: 12, right: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderRadius: 20, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: '#FFFFFFE8' },
+-  overlineText: { fontFamily: theme.fonts.regular, fontSize: 10, color: theme.colors.muted }, liveDot: { width: 5, height: 5, backgroundColor: theme.colors.coral, borderRadius: 3 },
+-  featureBottom: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 6, paddingTop: 14, paddingBottom: 10 }, featureCopy: { flex: 1 },
++  imageBadge: { position: 'absolute', bottom: 12, right: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 5, backgroundColor: '#FFFFFFF2', borderRadius: 30, paddingVertical: 5, paddingHorizontal: 10 }, badgeText: { fontFamily: theme.fontBold, fontSize: 11, color: theme.colors.ink },
++  featureOverline: { position: 'absolute', top: 12, right: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderRadius: 20, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: '#FFFFFFF2' },
++  overlineText: { fontFamily: theme.fontRegular, fontSize: 11, color: theme.colors.muted }, liveDot: { width: 5, height: 5, backgroundColor: theme.colors.coral, borderRadius: 3 },
++  featureBottom: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, padding: 6, paddingTop: 16, paddingBottom: 10 }, featureCopy: { flex: 1, minHeight: 44 },
+   featureTitle: { fontFamily: theme.fontBold, fontSize: 19, lineHeight: 31, color: theme.colors.ink, textAlign: 'right' },
+-  featureSubtitle: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 21, textAlign: 'right', color: theme.colors.muted, marginTop: 4 }, featureMore: { width: 40, height: 40 },
+-  topicCard: { width: 103, alignItems: 'center', paddingBottom: 3 }, topicArtwork: { width: 80, height: 80, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 9, overflow: 'hidden' }, topicInner: { width: 49, height: 49, borderRadius: 18, backgroundColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center' }, topicImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+-  topicTitle: { fontFamily: theme.fontBold, fontSize: 12, textAlign: 'center', color: theme.colors.ink }, topicDetail: { fontFamily: theme.fonts.regular, fontSize: 10, color: theme.colors.muted, textAlign: 'center', marginTop: 4 },
+-  podcastCard: { backgroundColor: '#FFFFFF', borderRadius: theme.radius.card, padding: 10, ...homeShadow, marginBottom: 7 }, podcastImageWrap: { height: 163, borderRadius: 19, borderBottomLeftRadius: 45, overflow: 'hidden' }, podcastImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+-  fallbackArt: { flex: 1, backgroundColor: '#1D4E5B', alignItems: 'center', justifyContent: 'center' },
+-  podcastBadge: { position: 'absolute', right: 8, top: 9, backgroundColor: theme.colors.coral, borderRadius: 20, flexDirection: 'row-reverse', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4 }, podcastBadgeText: { fontFamily: theme.fonts.regular, fontSize: 9, color: '#FFFFFF' },
+-  podcastCopy: { paddingHorizontal: 3, paddingTop: 15 }, podcastTitle: { fontFamily: theme.fontBold, fontSize: 14, lineHeight: 25, textAlign: 'right', color: theme.colors.ink }, podcastSubtitle: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 22, textAlign: 'right', color: theme.colors.muted, marginTop: 3 },
+-  podcastFooter: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderTopWidth: 1, borderTopColor: '#F2EDE9', marginTop: 9, paddingTop: 9, paddingBottom: 1 }, footerIcon: { backgroundColor: '#FFF0EB', borderRadius: 12, width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }, footerText: { fontFamily: theme.fonts.regular, color: theme.colors.muted, fontSize: 10, flex: 1, textAlign: 'right' },
+-  podcastPlay: { position: 'absolute', top: 142, left: 22, width: 42, height: 42 },
+-  editorialBanner: { width: 285, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: '#F0EDED', marginBottom: 4 }, bannerImage: { height: 163, width: '100%', resizeMode: 'cover' }, bannerCaption: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#FFFFFF', padding: 12 }, bannerTitle: { fontFamily: theme.fontBold, fontSize: 12, color: theme.colors.ink },
+-  rankedCard: { padding: 13, backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.card, borderWidth: 1, borderColor: '#EEE8E3', marginBottom: 11 }, rankedMain: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }, rank: { width: 26, fontSize: 21, fontFamily: theme.fontBold, textAlign: 'center' }, rankImage: { width: 61, height: 66, resizeMode: 'cover', borderRadius: 16 }, rankFallback: { backgroundColor: '#D8EDF0', alignItems: 'center', justifyContent: 'center' }, rankCopy: { flex: 1 }, rankTitle: { fontFamily: theme.fontBold, fontSize: 12, lineHeight: 22, textAlign: 'right', color: theme.colors.ink }, rankSubtitle: { fontFamily: theme.fonts.regular, fontSize: 10, lineHeight: 20, color: theme.colors.muted, textAlign: 'right', marginTop: 2 }, rankArrow: { width: 38, height: 38, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+-  rankFooter: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderTopWidth: 1, borderTopColor: '#EBE5E1', marginTop: 11, paddingTop: 9 }, rankDetail: { fontFamily: theme.fonts.regular, flex: 1, fontSize: 10, textAlign: 'right' }, rankTag: { fontFamily: theme.fonts.regular, color: theme.colors.muted, fontSize: 9 },
++  featureSubtitle: { fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22, textAlign: 'right', color: theme.colors.muted, marginTop: 4 }, featureMore: { width: 44, height: 44 },
++  topicCard: { width: 110, alignItems: 'center', paddingBottom: 3 }, topicArtwork: { width: 80, height: 80, borderRadius: theme.radius.card, alignItems: 'center', justifyContent: 'center', marginBottom: 9, overflow: 'hidden' }, topicInner: { width: 49, height: 49, borderRadius: 18, backgroundColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center' }, topicImage: { width: '100%', height: '100%', resizeMode: 'cover' },
++  topicTitle: { fontFamily: theme.fontBold, fontSize: 12, textAlign: 'center', color: theme.colors.ink }, topicDetail: { fontFamily: theme.fontRegular, fontSize: 11, color: theme.colors.muted, textAlign: 'center', marginTop: 4 },
++  podcastCard: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, padding: 10, borderWidth: 1, borderColor: theme.colors.line, ...homeShadow, marginBottom: 7 }, podcastImageWrap: { height: 163, borderRadius: theme.radius.md, overflow: 'hidden' }, podcastImage: { width: '100%', height: '100%', resizeMode: 'cover' },
++  fallbackArt: { flex: 1, backgroundColor: theme.colors.tealDeep, alignItems: 'center', justifyContent: 'center' },
++  podcastBadge: { position: 'absolute', right: 8, top: 9, backgroundColor: theme.colors.coralDeep, borderRadius: 20, flexDirection: 'row-reverse', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4 }, podcastBadgeText: { fontFamily: theme.fontRegular, fontSize: 11, color: '#FFFFFF' },
++  podcastCopy: { paddingHorizontal: 3, paddingTop: 15 }, podcastTitle: { fontFamily: theme.fontBold, fontSize: 14, lineHeight: 25, textAlign: 'right', color: theme.colors.ink }, podcastSubtitle: { fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22, textAlign: 'right', color: theme.colors.muted, marginTop: 3 },
++  podcastFooter: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderTopWidth: 1, borderTopColor: theme.colors.line, marginTop: 9, paddingTop: 9, paddingBottom: 1 }, footerIcon: { backgroundColor: theme.colors.errorTint, borderRadius: 12, width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }, footerText: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, flex: 1, textAlign: 'right' },
++  podcastPlay: { position: 'absolute', top: 141, left: 22, width: 44, height: 44 },
++  editorialBanner: { width: 285, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: theme.colors.surfaceRaised, marginBottom: 4 }, bannerImage: { height: 163, width: '100%', resizeMode: 'cover' }, bannerCaption: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 8, backgroundColor: theme.colors.surface, padding: 12 }, bannerTitle: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 23, flex: 1, textAlign: 'right', color: theme.colors.ink },
++  rankedCard: { padding: 14, backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.colors.line, marginBottom: 11 }, rankedMain: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }, rank: { width: 36, flexShrink: 0, fontSize: 20, fontFamily: theme.fontBold, fontVariant: ['tabular-nums'], textAlign: 'center' }, rankImage: { width: 61, height: 66, resizeMode: 'cover', borderRadius: 16 }, rankFallback: { backgroundColor: theme.colors.tealTint, alignItems: 'center', justifyContent: 'center' }, rankCopy: { flex: 1, minWidth: 0 }, rankTitle: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 23, textAlign: 'right', color: theme.colors.ink }, rankSubtitle: { fontFamily: theme.fontRegular, fontSize: 11, lineHeight: 20, color: theme.colors.muted, textAlign: 'right', marginTop: 2 }, rankArrow: { width: 38, height: 38, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
++  rankFooter: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderTopWidth: 1, borderTopColor: theme.colors.line, marginTop: 11, paddingTop: 9 }, rankDetail: { fontFamily: theme.fontRegular, flex: 1, fontSize: 11, textAlign: 'right' }, rankTag: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, lineHeight: 20 },
+   previewRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.sm, padding: 11, marginBottom: 10 },
+ });
+--- a/Shenok.Frontend/src/components/ui.tsx
++++ b/Shenok.Frontend/src/components/ui.tsx
+@@ -1,4 +1,4 @@
+-import React, { useEffect, useRef } from 'react';
++import React, { useEffect, useRef, useState } from 'react';
+ import {
+   ActivityIndicator,
+   Image,
+@@ -21,9 +21,8 @@
+ import { theme } from '../theme';
+ import { AppIcon, type AppIconName } from './AppIcon';
+ 
+-// AstryxDesign component library. Every exported component uses theme tokens
+-// only, so screens stay free of magic numbers, colors, or fonts.
+-// Shipped look is preserved; structure, states, and accessibility are formalized.
++// Shared AstryxDesign primitives keep Persian typography and interaction states
++// consistent without changing the screens' data or action contracts.
+ 
+ export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'destructive';
+ 
+@@ -66,7 +65,8 @@
+     <Pressable
+       accessibilityRole="button"
+       accessibilityLabel={label}
+-      accessibilityState={{ disabled: isDisabled }}
++      accessibilityState={{ disabled: isDisabled, busy: loading }}
++      aria-busy={loading}
+       onPress={onPress}
+       disabled={isDisabled}
+       style={({ pressed }) => [
+@@ -77,8 +77,8 @@
+         style,
+       ]}
+     >
+-      {loading ? <ActivityIndicator size="small" color={theme.colors.white} style={styles.buttonLoader} />
+-        : <Text style={[styles.buttonText, variant !== 'primary' && styles.buttonTextDark]}>{label}</Text>}
++      {loading ? <ActivityIndicator size="small" color={variant === 'secondary' || variant === 'quiet' ? theme.colors.ink : theme.colors.onPrimary} style={styles.buttonLoader} />
++        : <Text style={[styles.buttonText, (variant === 'secondary' || variant === 'quiet') && styles.buttonTextDark]}>{label}</Text>}
+     </Pressable>
+   );
+ }
+@@ -93,14 +93,18 @@
+ }
+ 
+ export function Field({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize,
+-  multiline, style, rightToLeft = true, error = false, ...props }: TextInputProps & {
++  multiline, style, rightToLeft = true, error = false, onFocus, onBlur, accessibilityLabel, ...props }: TextInputProps & {
+   label: string; value: string; onChangeText: (value: string) => void; rightToLeft?: boolean; error?: boolean;
+-}) {
++  'aria-invalid'?: boolean | 'true' | 'false' | 'grammar' | 'spelling';
++}) {
++  const [focused, setFocused] = useState(false);
+   return (
+     <View style={[styles.fieldWrap, error && styles.fieldWrapError]}>
+       <Text style={[styles.fieldLabel, error && styles.fieldLabelError]}>{label}</Text>
+       <TextInput
+         {...props}
++        accessibilityLabel={accessibilityLabel ?? label}
++        aria-invalid={error || props['aria-invalid']}
+         value={value}
+         onChangeText={onChangeText}
+         placeholder={placeholder}
+@@ -110,7 +114,9 @@
+         autoCapitalize={autoCapitalize || 'none'}
+         multiline={multiline}
+         textAlign={rightToLeft ? 'right' : 'left'}
+-        style={[styles.input, error && styles.inputError, multiline && styles.multiline, style]}
++        onFocus={(event) => { setFocused(true); onFocus?.(event); }}
++        onBlur={(event) => { setFocused(false); onBlur?.(event); }}
++        style={[styles.input, focused && styles.inputFocused, error && styles.inputError, props.editable === false && styles.inputReadonly, multiline && styles.multiline, style]}
+       />
+     </View>
+   );
+@@ -119,8 +125,8 @@
+ export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+   return (
+     <View style={styles.sectionRow}>
+-      {action && onAction ? <Pressable onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : <View />}
+-      <Text style={styles.sectionTitle}>{title}</Text>
++      <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
++      {action && onAction ? <Pressable accessibilityRole="button" accessibilityLabel={`${action}؛ ${title}`} style={styles.textAction} onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : null}
+     </View>
+   );
+ }
+@@ -152,7 +158,7 @@
+ 
+ export function InlineMessage({ message, error = false }: { message: string; error?: boolean }) {
+   return (
+-    <View style={[styles.inline, error && styles.inlineError]}>
++    <View accessibilityLiveRegion={error ? 'assertive' : 'polite'} style={[styles.inline, error && styles.inlineError]}>
+       <Text style={[styles.inlineText, error && styles.inlineErrorText]}>{message}</Text>
+     </View>
+   );
+@@ -167,14 +173,14 @@
+     <View style={styles.screenHeader}>
+       <View style={styles.screenHeaderSide}>
+         {onBack ? <IconButton label="بازگشت" onPress={onBack} />
+-          : action ? <Pressable onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable>
++          : action ? <Pressable accessibilityRole="button" style={styles.textAction} onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable>
+           : <BrandMark compact />}
+       </View>
+       <View style={{ flex: 1 }}>
+-        <Text style={styles.screenTitle}>{title}</Text>
++        <Text accessibilityRole="header" style={styles.screenTitle}>{title}</Text>
+         {subtitle ? <Text style={styles.screenSubtitle}>{subtitle}</Text> : null}
+       </View>
+-      {onBack && action ? <Pressable onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : null}
++      {onBack && action ? <Pressable accessibilityRole="button" style={styles.textAction} onPress={onAction}><Text style={styles.link}>{action}</Text></Pressable> : null}
+     </View>
+   );
+ }
+@@ -293,61 +299,64 @@
+ const styles = StyleSheet.create({
+   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+   brandIcon: { width: 38, height: 38, borderRadius: theme.radius.sm, backgroundColor: theme.colors.coral, alignItems: 'center', justifyContent: 'center' },
+-  brandWave: { color: theme.colors.white, fontSize: 25, fontWeight: '800', marginTop: -4 },
+-  brandText: { color: theme.colors.ink, fontSize: 23, fontWeight: '800' },
++  brandWave: { color: theme.colors.white, fontFamily: theme.fontBold, fontSize: 25, marginTop: -4 },
++  brandText: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 23 },
+   brandTextCompact: { fontSize: 18 },
+   avatar: { alignItems: 'center', justifyContent: 'center' },
+-  avatarText: { color: theme.colors.white, fontWeight: '800' },
++  avatarText: { color: theme.colors.white, fontFamily: theme.fontBold },
+   art: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+   artOverlay: { flex: 1, width: '100%', backgroundColor: theme.colors.overlayScrim, alignItems: 'center', justifyContent: 'center' },
+-  artGlyph: { color: theme.colors.white, fontSize: 35, fontWeight: '800' },
+-  artLabel: { color: theme.colors.white, fontSize: 11, fontWeight: '700', textAlign: 'center', paddingHorizontal: 6, position: 'absolute', bottom: 6 },
+-  button: { minHeight: 50, paddingHorizontal: 18, borderRadius: theme.radius.card, alignItems: 'center', justifyContent: 'center' },
+-  button_primary: { backgroundColor: theme.colors.coral },
++  artGlyph: { color: theme.colors.white, fontFamily: theme.fontBold, fontSize: 35 },
++  artLabel: { color: theme.colors.white, fontFamily: theme.fontBold, fontSize: 12, textAlign: 'center', paddingHorizontal: 6, position: 'absolute', bottom: 6 },
++  button: { minHeight: 52, paddingVertical: 12, paddingHorizontal: 18, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
++  button_primary: { backgroundColor: theme.colors.coralDeep },
+   button_secondary: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line },
+   button_quiet: { backgroundColor: theme.colors.surfaceSoft },
+   button_destructive: { backgroundColor: theme.colors.error },
+-  buttonText: { color: theme.colors.white, fontSize: 15, fontWeight: '700', textAlign: 'center' },
++  buttonText: { color: theme.colors.onPrimary, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'center' },
+   buttonTextDark: { color: theme.colors.ink },
+   buttonLoader: { marginLeft: 6 },
+   disabled: { opacity: 0.55 },
+-  pressed: { opacity: 0.75, transform: [{ scale: 0.99 }] },
+-  iconButton: { minWidth: 42, minHeight: 42, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceSoft, justifyContent: 'center', alignItems: 'center' },
+-  iconText: { color: theme.colors.ink, fontSize: 18, fontWeight: '700' },
+-  fieldWrap: { marginBottom: 13 },
+-  fieldWrapError: { marginBottom: 13 },
+-  fieldLabel: { color: theme.colors.ink, fontSize: 13, fontWeight: '700', marginBottom: 7, textAlign: 'right' },
++  pressed: { opacity: 0.78 },
++  iconButton: { minWidth: 44, minHeight: 44, paddingHorizontal: 10, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceSoft, justifyContent: 'center', alignItems: 'center' },
++  iconText: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 14 },
++  fieldWrap: { marginBottom: 18 },
++  fieldWrapError: { marginBottom: 18 },
++  fieldLabel: { color: theme.colors.inkSoft, fontFamily: theme.fontBold, fontSize: 13, lineHeight: 23, marginBottom: 7, textAlign: 'right' },
+   fieldLabelError: { color: theme.colors.error },
+-  input: { minHeight: 50, borderRadius: theme.radius.sm, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.colors.surfaceSoft, borderWidth: 1, borderColor: theme.colors.line, color: theme.colors.ink, fontSize: 15 },
++  input: { minHeight: 54, borderRadius: theme.radius.sm, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, color: theme.colors.ink, fontFamily: theme.fontRegular, fontSize: 16, lineHeight: 26 },
++  inputFocused: { borderColor: theme.colors.teal, backgroundColor: theme.colors.background },
+   inputError: { borderColor: theme.colors.error },
++  inputReadonly: { backgroundColor: theme.colors.surfaceSoft, color: theme.colors.muted },
+   multiline: { minHeight: 110, textAlignVertical: 'top' },
+-  sectionRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 12 },
+-  sectionTitle: { fontSize: 19, fontWeight: '800', color: theme.colors.ink, textAlign: 'right' },
+-  link: { fontSize: 13, color: theme.colors.teal, fontWeight: '700' },
+-  card: { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface, padding: 16 },
++  sectionRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 12 },
++  sectionTitle: { fontFamily: theme.fontBold, fontSize: 19, lineHeight: 31, color: theme.colors.ink, textAlign: 'right', flexShrink: 1 },
++  textAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
++  link: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 23, color: theme.colors.teal },
++  card: { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, padding: 18 },
+   statTile: { alignItems: 'center', padding: 14, borderRadius: theme.radius.card, backgroundColor: theme.colors.surfaceSoft },
+-  statLabel: { fontSize: 11, color: theme.colors.muted, textAlign: 'right', marginBottom: 6 },
+-  statValue: { fontSize: 20, fontWeight: '800', color: theme.colors.ink, textAlign: 'right' },
+-  statSubtitle: { fontSize: 11, color: theme.colors.muted, textAlign: 'right', marginTop: 6, lineHeight: 18 },
++  statLabel: { fontFamily: theme.fontRegular, fontSize: 12, color: theme.colors.muted, textAlign: 'right', marginBottom: 6 },
++  statValue: { fontFamily: theme.fontBold, fontSize: 22, fontVariant: ['tabular-nums'], color: theme.colors.ink, textAlign: 'right' },
++  statSubtitle: { fontFamily: theme.fontRegular, fontSize: 12, color: theme.colors.muted, textAlign: 'right', marginTop: 6, lineHeight: 20 },
+   elevation_none: {},
+   elevation_sm: theme.elevation.sm,
+   elevation_md: theme.elevation.md,
+   elevation_lg: theme.elevation.lg,
+   inline: { padding: 12, borderRadius: theme.radius.sm, backgroundColor: theme.colors.tealTint, marginVertical: 8 },
+   inlineError: { backgroundColor: theme.colors.errorTint },
+-  inlineText: { color: theme.colors.teal, fontSize: 13, textAlign: 'right', lineHeight: 20 },
++  inlineText: { color: theme.colors.tealDeep, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', lineHeight: 24 },
+   inlineErrorText: { color: theme.colors.error },
+   screenHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, marginBottom: 12 },
+   screenHeaderSide: { minWidth: 45, alignItems: 'flex-start' },
+-  screenTitle: { color: theme.colors.ink, fontSize: 22, fontWeight: '800', textAlign: 'right' },
+-  screenSubtitle: { color: theme.colors.muted, fontSize: 12, textAlign: 'right', marginTop: 3 },
+-  skeleton: { backgroundColor: '#F1E9E6' },
++  screenTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 22, lineHeight: 36, textAlign: 'right' },
++  screenSubtitle: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 23, textAlign: 'right', marginTop: 4 },
++  skeleton: { backgroundColor: theme.colors.surfaceRaised },
+   badge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: theme.radius.pill },
+-  badgeText: { fontSize: 10, fontWeight: '700' },
++  badgeText: { fontFamily: theme.fontBold, fontSize: 11, lineHeight: 20 },
+   divider: { height: 1 },
+   stateBox: { alignItems: 'center', paddingVertical: 24, gap: 10 },
+-  stateError: { color: theme.colors.error, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+-  stateDetail: { color: theme.colors.muted, fontSize: 12, textAlign: 'center', lineHeight: 20 },
++  stateError: { color: theme.colors.error, fontFamily: theme.fontBold, fontSize: 14, textAlign: 'center' },
++  stateDetail: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 23 },
+   stateRetry: { marginTop: 6 },
+   listItem: { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface },
+   listItemDisabled: { opacity: 0.6 },
+@@ -355,9 +364,9 @@
+   page: { flex: 1, backgroundColor: theme.colors.background },
+   pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
+   empty: { alignItems: 'center', paddingVertical: 30, paddingHorizontal: 22, backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.card, marginVertical: 10 },
+-  emptyGlyph: { color: theme.colors.coral, fontSize: 32, fontWeight: '800', marginBottom: 10 },
+-  emptyTitle: { color: theme.colors.ink, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+-  emptyDetail: { color: theme.colors.muted, fontSize: 13, textAlign: 'center', lineHeight: 21, marginTop: 6 },
++  emptyGlyph: { color: theme.colors.coral, fontFamily: theme.fontBold, fontSize: 32, marginBottom: 10 },
++  emptyTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 16, lineHeight: 28, textAlign: 'center' },
++  emptyDetail: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 24, marginTop: 6 },
+ });
+ 
+ // Re-export the keyboard-avoiding scroll root used by auth-style flows.
+--- a/Shenok.Frontend/src/design-system/tokens.ts
++++ b/Shenok.Frontend/src/design-system/tokens.ts
+@@ -1,7 +1,6 @@
+ // AstryxDesign — design system for Shenok mobile.
+-// All visual decisions in the app flow through these tokens. Keep the palette
+-// and tone identical to the shipped Stitch-inspired design; only formalize it
+-// so every screen, component, and sheet reads as one system.
++// Shared tokens preserve the warm Stitch-inspired identity while keeping
++// screens, components and sheets visually consistent.
+ //
+ // Layout note: Shenok is a Persian (RTL) app. Row layouts use 'row-reverse'
+ // and text uses textAlign: 'right' unless a field explicitly opts out.
+@@ -29,7 +28,7 @@
+     muted: '#756964', // auxiliary text and icons
+ 
+     // Lines
+-    line: '#E3BEB6', // hairlines and borders
++    line: '#E7DFDA', // neutral hairlines and borders; errors use the semantic color
+ 
+     // Brand
+     coral: '#FF5E36', // primary action / active state
+--- a/Shenok.Frontend/src/screens/AuthScreen.tsx
++++ b/Shenok.Frontend/src/screens/AuthScreen.tsx
+@@ -101,7 +101,7 @@
+ 
+   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+-      <View style={styles.header}><BrandMark /><Text style={styles.wave}>⌁  ≈  ⌁</Text><Text style={styles.title}>{mode === 'register' ? 'به دنیای شنوک بپیوندید' : mode === 'otp' ? 'تایید هویت' : 'به شنوک خوش آمدید'}</Text><Text style={styles.subtitle}>پادکست‌ها و کتاب‌های صوتی برای لحظه‌های شنیدنی</Text></View>
++      <View style={styles.header}><BrandMark /><Text accessibilityRole="header" style={styles.title}>{mode === 'register' ? 'به دنیای شنوک بپیوندید' : mode === 'otp' ? 'تایید هویت' : 'به شنوک خوش آمدید'}</Text><Text style={styles.subtitle}>پادکست‌ها و کتاب‌های صوتی برای لحظه‌های شنیدنی</Text></View>
+       <Card style={styles.form}>
+         {mode === 'register' ? <>
+           <Field label="نام کاربری" value={username} onChangeText={setUsername} placeholder="نام کاربری" autoCapitalize="none" />
+@@ -111,28 +111,28 @@
+           <Field label={`رمز عبور${emailOnlyPasswordRequired ? ' · الزامی' : ' · اختیاری برای موبایل'}`} value={password} onChangeText={setPassword} placeholder="حداقل ۸ کاراکتر" secureTextEntry />
+           <Text style={styles.hint}>رمز باید شامل حرف بزرگ، حرف کوچک و عدد باشد. برای ثبت‌نام حداقل ایمیل یا موبایل را وارد کنید.</Text>
+           <ActionButton label={busy ? 'در حال ثبت‌نام…' : 'ایجاد حساب کاربری'} onPress={submitRegister} disabled={busy} />
+-          <Text style={styles.switchText} onPress={() => changeMode('login')}>حساب دارید؟ <Text style={styles.link}>ورود</Text></Text>
++          <Pressable accessibilityRole="button" accessibilityLabel="حساب دارید؟ ورود" onPress={() => changeMode('login')} style={({ pressed }) => [styles.switchAction, pressed && styles.togglePressed]}><Text style={styles.switchText}>حساب دارید؟ <Text style={styles.link}>ورود</Text></Text></Pressable>
+         </> : mode === 'otp' ? <>
+           <Text style={styles.formTitle}>کد تایید ۶ رقمی را وارد کنید</Text>
+           <Text style={styles.hint}>کد برای {otpContact.phoneNumber || otpContact.email || 'روش ارتباطی ثبت‌شده'} ارسال شده است.</Text>
+           <Field label="کد تایید" value={code} onChangeText={setCode} placeholder="------" keyboardType="number-pad" maxLength={6} rightToLeft={false} />
+           <ActionButton label={busy ? 'در حال بررسی…' : 'تایید و ادامه'} onPress={confirmCode} disabled={busy || code.trim().length !== 6} />
+-          <Text style={styles.switchText} onPress={() => changeMode(otpPurpose === 'register' ? 'register' : 'login')}>بازگشت</Text>
++          <Pressable accessibilityRole="button" accessibilityLabel="بازگشت" onPress={() => changeMode(otpPurpose === 'register' ? 'register' : 'login')} style={({ pressed }) => [styles.switchAction, pressed && styles.togglePressed]}><Text style={styles.switchText}>بازگشت</Text></Pressable>
+         </> : <>
+           <View style={styles.toggleRow}>
+-            <Pressable accessibilityRole="button" accessibilityState={{ selected: identifierType === 'phone' }} onPress={() => { setIdentifierType('phone'); setError(''); }} style={({ pressed }) => [styles.toggleButton, pressed && styles.togglePressed]}>
++            <Pressable accessibilityRole="button" accessibilityLabel="موبایل" aria-pressed={identifierType === 'phone'} accessibilityState={{ selected: identifierType === 'phone' }} onPress={() => { setIdentifierType('phone'); setError(''); }} style={({ pressed }) => [styles.toggleButton, identifierType === 'phone' && styles.toggleButtonActive, pressed && styles.togglePressed]}>
+               <Text style={[styles.toggle, identifierType === 'phone' && styles.toggleActive]}>موبایل</Text>
+             </Pressable>
+-            <Pressable accessibilityRole="button" accessibilityState={{ selected: identifierType === 'email' }} onPress={() => { setIdentifierType('email'); setError(''); }} style={({ pressed }) => [styles.toggleButton, pressed && styles.togglePressed]}>
++            <Pressable accessibilityRole="button" accessibilityLabel="ایمیل" aria-pressed={identifierType === 'email'} accessibilityState={{ selected: identifierType === 'email' }} onPress={() => { setIdentifierType('email'); setError(''); }} style={({ pressed }) => [styles.toggleButton, identifierType === 'email' && styles.toggleButtonActive, pressed && styles.togglePressed]}>
+               <Text style={[styles.toggle, identifierType === 'email' && styles.toggleActive]}>ایمیل</Text>
+             </Pressable>
+           </View>
+           <Field label={identifierType === 'email' ? 'ایمیل' : 'شماره موبایل'} value={identifierType === 'email' ? email : phone} onChangeText={identifierType === 'email' ? setEmail : setPhone} placeholder={identifierType === 'email' ? 'name@example.com' : '09…'} keyboardType={identifierType === 'email' ? 'email-address' : 'phone-pad'} rightToLeft={false} autoCapitalize="none" autoCorrect={false} />
+           <Field label="رمز عبور" value={password} onChangeText={setPassword} placeholder="رمز عبور" secureTextEntry />
+           <ActionButton label={busy ? 'در حال ورود…' : 'ورود به حساب'} onPress={submitLogin} disabled={busy || !identifier || !password} />
+-          <View style={styles.divider}><View style={styles.rule} /><Text style={styles.hint}>یا</Text><View style={styles.rule} /></View>
++          <View style={styles.divider}><View style={styles.rule} /><Text style={styles.dividerLabel}>یا</Text><View style={styles.rule} /></View>
+           <ActionButton label="ورود با کد یک‌بارمصرف" variant="secondary" onPress={requestLoginCode} disabled={busy || !identifier} />
+-          <Text style={styles.switchText} onPress={() => changeMode('register')}>حساب ندارید؟ <Text style={styles.link}>ثبت‌نام کنید</Text></Text>
++          <Pressable accessibilityRole="button" accessibilityLabel="حساب ندارید؟ ثبت‌نام کنید" onPress={() => changeMode('register')} style={({ pressed }) => [styles.switchAction, pressed && styles.togglePressed]}><Text style={styles.switchText}>حساب ندارید؟ <Text style={styles.link}>ثبت‌نام کنید</Text></Text></Pressable>
+         </>}
+         {error ? <InlineMessage message={error} error={!error.includes('ارسال') && !error.includes('ثبت‌شده')} /> : null}
+       </Card>
+@@ -147,22 +147,24 @@
+ 
+ const styles = StyleSheet.create({
+   root: { flex: 1, backgroundColor: theme.colors.background },
+-  content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 48, paddingBottom: 28, justifyContent: 'center' },
+-  header: { alignItems: 'center', marginBottom: 23 },
+-  wave: { color: theme.colors.coral, fontSize: 33, fontWeight: '800', marginTop: 20, marginBottom: 10 },
+-  title: { color: theme.colors.ink, fontSize: 26, fontWeight: '800', textAlign: 'center' },
+-  subtitle: { color: theme.colors.muted, fontSize: 14, textAlign: 'center', marginTop: 7, lineHeight: 22 },
+-  form: { padding: 19 },
+-  formTitle: { color: theme.colors.ink, fontSize: 17, fontWeight: '800', textAlign: 'right', marginBottom: 8 },
+-  hint: { color: theme.colors.muted, fontSize: 12, lineHeight: 19, textAlign: 'right', marginBottom: 12 },
+-  toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: 16, padding: 4, marginBottom: 16 },
+-  toggleButton: { flex: 1 },
+-  toggle: { flex: 1, textAlign: 'center', paddingVertical: 10, borderRadius: 13, color: theme.colors.muted, fontWeight: '700' },
+-  toggleActive: { backgroundColor: theme.colors.white, color: theme.colors.teal },
++  content: { flexGrow: 1, paddingHorizontal: theme.spacing.page, paddingVertical: theme.spacing.xl, justifyContent: 'center' },
++  header: { width: '100%', maxWidth: 460, alignSelf: 'center', alignItems: 'center', marginBottom: theme.spacing.lg },
++  title: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 25, lineHeight: 40, textAlign: 'center', marginTop: theme.spacing.lg },
++  subtitle: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 24 },
++  form: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.surfaceRaised },
++  formTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 17, lineHeight: 28, textAlign: 'right', marginBottom: 8 },
++  hint: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, lineHeight: 22, textAlign: 'right', marginBottom: 16 },
++  toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.md, padding: 4, marginBottom: 20, gap: 4 },
++  toggleButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: 'transparent' },
++  toggleButtonActive: { backgroundColor: theme.colors.surface, borderColor: theme.colors.line, ...theme.elevation.sm },
++  toggle: { fontFamily: theme.fontBold, textAlign: 'center', paddingVertical: 8, color: theme.colors.muted, fontSize: 14, lineHeight: 24 },
++  toggleActive: { color: theme.colors.coralDeep },
+   togglePressed: { opacity: 0.8 },
+-  divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12 },
+-  rule: { flex: 1, height: 1, backgroundColor: '#E9DFDC' },
+-  switchText: { color: theme.colors.muted, textAlign: 'center', fontSize: 14, marginTop: 17, fontWeight: '600' },
+-  link: { color: theme.colors.teal, fontWeight: '800' },
+-  legal: { color: theme.colors.muted, fontSize: 11, textAlign: 'center', marginTop: 18 },
++  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 16 },
++  dividerLabel: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, lineHeight: 20 },
++  rule: { flex: 1, height: 1, backgroundColor: theme.colors.surfaceRaised },
++  switchAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12, borderRadius: theme.radius.sm },
++  switchText: { fontFamily: theme.fontRegular, color: theme.colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 24 },
++  link: { fontFamily: theme.fontBold, color: theme.colors.coralDeep },
++  legal: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, lineHeight: 20, textAlign: 'center', marginTop: 20 },
+ });
+--- a/Shenok.Frontend/src/screens/HomeScreen.tsx
++++ b/Shenok.Frontend/src/screens/HomeScreen.tsx
+@@ -120,7 +120,7 @@
+     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme.colors.coral} colors={[theme.colors.coral]} />}>
+       <View style={s.searchBar}>
+         <Pressable onPress={() => onSearch(query.trim())} accessibilityRole="button" accessibilityLabel="جستجوی پادکست" style={s.searchSubmit}><AppIcon name="search" color={theme.colors.coralDeep} size={23} /></Pressable>
+-        <TextInput ref={searchRef} value={query} onChangeText={setQuery} onSubmitEditing={() => onSearch(query.trim())} returnKeyType="search" placeholder="جستجوی نام پادکست…" placeholderTextColor="#8F827B" accessibilityLabel="نام پادکست" style={s.searchInput} maxLength={200} autoCorrect={false} />
++        <TextInput ref={searchRef} value={query} onChangeText={setQuery} onSubmitEditing={() => onSearch(query.trim())} returnKeyType="search" placeholder="جستجوی نام پادکست…" placeholderTextColor={theme.colors.muted} accessibilityLabel="نام پادکست" style={s.searchInput} maxLength={200} autoCorrect={false} />
+         {query ? <RoundButton icon="close" label="پاک کردن جستجو" onPress={() => setQuery('')} style={s.clearSearch} /> : null}
+         <RoundButton icon="sliders" label="کاوش موضوع‌ها" onPress={onOpenFilters} style={s.filterButton} />
+       </View>
+@@ -210,15 +210,15 @@
+ 
+ const s = StyleSheet.create({
+   screen: { flex: 1, ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }), backgroundColor: theme.colors.background },
+-  header: { minHeight: 67, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: '#FCF9F8F5', borderBottomWidth: 1, borderBottomColor: '#F5F0EC' }, headerBrand: { alignItems: 'flex-end' }, headerTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 19, lineHeight: 29 }, brandNote: { fontFamily: theme.fonts.regular, color: '#96867C', fontSize: 9, lineHeight: 17 }, headerActions: { flexDirection: 'row', gap: 2 }, headerButton: { backgroundColor: 'transparent' },
+-  content: { paddingHorizontal: 20, paddingTop: 15, paddingBottom: 22 },
+-  searchBar: { flexDirection: 'row-reverse', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 32, borderWidth: 1, borderColor: '#EFEAE6', minHeight: 55, padding: 4, ...homeShadow, shadowOpacity: 0.035 }, searchSubmit: { width: 43, minHeight: 44, justifyContent: 'center', alignItems: 'center' }, searchInput: { flex: 1, minWidth: 0, fontFamily: theme.fonts.regular, textAlign: 'right', writingDirection: 'rtl', fontSize: 12, color: theme.colors.ink, paddingVertical: 10, paddingRight: 0, paddingLeft: 4 }, filterButton: { width: 42, height: 42, backgroundColor: '#FFF0EB' }, clearSearch: { width: 35, height: 42, backgroundColor: 'transparent' },
+-  rail: { marginHorizontal: -20 }, railContent: { flexDirection: 'row-reverse', flexGrow: 1, gap: 14, paddingHorizontal: 20, paddingBottom: 8 }, railCompact: { gap: 8, alignItems: 'center', paddingTop: 14, paddingBottom: 2 }, suggestionLabel: { fontFamily: theme.fonts.regular, fontSize: 10, color: theme.colors.muted, marginLeft: 2 }, suggestionChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, backgroundColor: '#FFFFFF', borderRadius: 25, minHeight: 36, paddingHorizontal: 12, borderWidth: 1, borderColor: '#F4EEEA' }, suggestionText: { fontFamily: theme.fontBold, fontSize: 10, color: '#514740' }, pressed: { opacity: 0.72 },
+-  feature: { marginTop: 19, marginBottom: 23 }, categoryGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 11, marginBottom: 2 }, section: { marginTop: 27 },
+-  spotlight: { backgroundColor: '#F9F3EF', borderRadius: 24, padding: 17, marginTop: 27, borderWidth: 1, borderColor: '#F1E8E1', ...homeShadow }, spotlightTop: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7, gap: 8 }, spotlightEyebrow: { fontFamily: theme.fontBold, color: theme.colors.coralDeep, fontSize: 10, flexShrink: 1 }, time: { fontFamily: theme.fonts.regular, color: theme.colors.muted, fontSize: 10, writingDirection: 'ltr' }, spotlightTitle: { fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, color: theme.colors.ink, textAlign: 'right' }, spotlightSubtitle: { fontFamily: theme.fonts.regular, fontSize: 10, lineHeight: 22, textAlign: 'right', color: theme.colors.muted, marginTop: 4 },
+-  waveform: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFFC9', height: 58, borderRadius: 30, marginVertical: 15, paddingHorizontal: 17 }, waveBar: { width: 4, borderRadius: 3, flexShrink: 1 }, previewActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }, previewPlay: { width: 48, height: 48, borderRadius: 24 }, listenButton: { flex: 1, minHeight: 44, borderRadius: 25, paddingHorizontal: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: '#366572' }, listenLabel: { fontFamily: theme.fontBold, color: '#FFFFFF', fontSize: 11 }, previewInfo: { backgroundColor: '#FFFFFFB0', width: 40, height: 44 }, audioError: { color: theme.colors.error, fontFamily: theme.fonts.regular, fontSize: 11, textAlign: 'right', lineHeight: 21, marginTop: 9 },
+-  loadingRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 22 }, loadingLabel: { fontFamily: theme.fonts.regular, color: theme.colors.muted, fontSize: 11 }, networkNotice: { padding: 14, borderRadius: 18, backgroundColor: '#FFF0EB' }, noticeCopy: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }, noticeText: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 22, textAlign: 'right', color: theme.colors.coralDeep, flex: 1 }, retryButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-end', paddingHorizontal: 7, marginTop: 4 }, retryLabel: { fontFamily: theme.fontBold, color: theme.colors.coralDeep, fontSize: 11 },
+-  emptyState: { backgroundColor: '#F1F4F0', alignItems: 'center', borderRadius: 22, padding: 24, gap: 8 }, emptyTitle: { fontFamily: theme.fontBold, color: theme.colors.teal, fontSize: 14 }, emptyDetail: { fontFamily: theme.fonts.regular, color: theme.colors.muted, fontSize: 11, textAlign: 'center', lineHeight: 21 },
+-  endMark: { paddingVertical: 24, alignItems: 'center', gap: 7 }, endText: { fontFamily: theme.fonts.regular, color: '#A49183', fontSize: 10 },
+-  miniPlayer: { marginHorizontal: 20, marginTop: 5, marginBottom: 8, borderRadius: 35, padding: 7, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, backgroundColor: '#EDE9E6', ...homeShadow }, miniCopy: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 9, minWidth: 0 }, miniArt: { width: 43, height: 43, borderRadius: 23, borderWidth: 2, borderColor: '#FFFFFF' }, miniText: { flex: 1 }, miniTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 11, lineHeight: 22, textAlign: 'right' }, miniMeta: { fontFamily: theme.fonts.regular, fontSize: 9, lineHeight: 18, color: theme.colors.coralDeep, textAlign: 'right' },
++  header: { minHeight: 76, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: theme.colors.background, borderBottomWidth: 1, borderBottomColor: theme.colors.line }, headerBrand: { alignItems: 'flex-end' }, headerTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 21, lineHeight: 32 }, brandNote: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, lineHeight: 20 }, headerActions: { flexDirection: 'row', gap: 4 }, headerButton: { backgroundColor: 'transparent' },
++  content: { paddingHorizontal: theme.spacing.page, paddingTop: 18, paddingBottom: 24 },
++  searchBar: { flexDirection: 'row-reverse', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.colors.line, minHeight: 56, padding: 4 }, searchSubmit: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' }, searchInput: { flex: 1, minWidth: 0, fontFamily: theme.fontRegular, textAlign: 'right', writingDirection: 'rtl', fontSize: 14, color: theme.colors.ink, paddingVertical: 10, paddingRight: 0, paddingLeft: 4 }, filterButton: { width: 44, height: 44, backgroundColor: theme.colors.errorTint }, clearSearch: { width: 44, height: 44, backgroundColor: 'transparent' },
++  rail: { marginHorizontal: -20 }, railContent: { flexDirection: 'row-reverse', flexGrow: 1, gap: 14, paddingHorizontal: 20, paddingBottom: 8 }, railCompact: { gap: 8, alignItems: 'center', paddingTop: 12, paddingBottom: 2 }, suggestionLabel: { fontFamily: theme.fontRegular, fontSize: 11, color: theme.colors.muted, marginLeft: 2 }, suggestionChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, backgroundColor: theme.colors.surface, borderRadius: theme.radius.pill, minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: theme.colors.line }, suggestionText: { fontFamily: theme.fontBold, fontSize: 11, color: theme.colors.inkSoft }, pressed: { opacity: 0.72 },
++  feature: { marginTop: 20, marginBottom: 24 }, categoryGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, marginBottom: 4 }, section: { marginTop: 32 },
++  spotlight: { backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.card, padding: 18, marginTop: 32, borderWidth: 1, borderColor: theme.colors.line }, spotlightTop: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7, gap: 8 }, spotlightEyebrow: { fontFamily: theme.fontBold, color: theme.colors.coralDeep, fontSize: 11, flexShrink: 1 }, time: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, fontVariant: ['tabular-nums'], writingDirection: 'ltr' }, spotlightTitle: { fontFamily: theme.fontBold, fontSize: 16, lineHeight: 28, color: theme.colors.ink, textAlign: 'right' }, spotlightSubtitle: { fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22, textAlign: 'right', color: theme.colors.muted, marginTop: 4 },
++  waveform: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.surface, height: 58, borderRadius: theme.radius.md, marginVertical: 16, paddingHorizontal: 17 }, waveBar: { width: 4, borderRadius: 3, flexShrink: 1 }, previewActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }, previewPlay: { width: 48, height: 48, borderRadius: 24 }, listenButton: { flex: 1, minHeight: 46, borderRadius: theme.radius.pill, paddingHorizontal: 10, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: theme.colors.teal }, listenLabel: { fontFamily: theme.fontBold, color: theme.colors.white, fontSize: 12, lineHeight: 22, flexShrink: 1, textAlign: 'center' }, previewInfo: { backgroundColor: theme.colors.surface, width: 44, height: 44 }, audioError: { color: theme.colors.error, fontFamily: theme.fontRegular, fontSize: 11, textAlign: 'right', lineHeight: 21, marginTop: 9 },
++  loadingRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 22 }, loadingLabel: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11 }, networkNotice: { padding: 14, borderRadius: 18, backgroundColor: theme.colors.errorTint }, noticeCopy: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }, noticeText: { fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22, textAlign: 'right', color: theme.colors.coralDeep, flex: 1 }, retryButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-end', paddingHorizontal: 7, marginTop: 4 }, retryLabel: { fontFamily: theme.fontBold, color: theme.colors.coralDeep, fontSize: 11 },
++  emptyState: { backgroundColor: theme.colors.surfaceSoft, alignItems: 'center', borderRadius: 22, padding: 24, gap: 8 }, emptyTitle: { fontFamily: theme.fontBold, color: theme.colors.teal, fontSize: 14 }, emptyDetail: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, textAlign: 'center', lineHeight: 21 },
++  endMark: { paddingVertical: 24, alignItems: 'center', gap: 7 }, endText: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, lineHeight: 20 },
++  miniPlayer: { marginHorizontal: 20, marginTop: 6, marginBottom: 8, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.colors.line, padding: 8, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, backgroundColor: theme.colors.surface, ...homeShadow }, miniCopy: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, minWidth: 0, minHeight: 44 }, miniArt: { width: 44, height: 44, borderRadius: theme.radius.md }, miniText: { flex: 1 }, miniTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 12, lineHeight: 22, textAlign: 'right' }, miniMeta: { fontFamily: theme.fontRegular, fontSize: 11, lineHeight: 20, fontVariant: ['tabular-nums'], color: theme.colors.muted, textAlign: 'right' },
+ });
+--- a/Shenok.Frontend/tests/auth.test.cjs
++++ b/Shenok.Frontend/tests/auth.test.cjs
+@@ -54,7 +54,7 @@
+     register: async () => ({}),
+     confirmOtp: async (body) => { confirmed.push(body); return { accessToken: 'test-access' }; },
+   });
+-  findAll(fixture.render(), (item) => item.type === 'Text' && item.props.onPress && JSON.stringify(item.props.children).includes('حساب ندارید'))[0].props.onPress();
++  findAll(fixture.render(), (item) => item.type === 'Pressable' && item.props.accessibilityLabel === 'حساب ندارید؟ ثبت‌نام کنید')[0].props.onPress();
+   fixture.field('ایمیل', 'user@example.test');
+   fixture.field('شماره موبایل', '09120000000');
+   await fixture.action('ایجاد حساب کاربری');

@@ -55,6 +55,18 @@ internal static class Downstream
             static (_, _, _) => Task.FromResult(true),
             cancellationToken);
 
+    public static Task PutAsync(
+        HttpClient client,
+        string path,
+        object body,
+        string service,
+        CancellationToken cancellationToken) =>
+        SendAsync(
+            () => client.PutAsJsonAsync(path, body, DownstreamJson.Options, cancellationToken),
+            service,
+            static (_, _, _) => Task.FromResult(true),
+            cancellationToken);
+
     public static async Task<T?> PostMissableAsync<T>(
         HttpClient client,
         string path,
