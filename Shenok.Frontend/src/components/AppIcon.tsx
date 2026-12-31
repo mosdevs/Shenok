@@ -1,9 +1,11 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { figmaIcons } from './figmaIcons';
+import Svg, { SvgXml, Circle, Path, Rect } from 'react-native-svg';
 import { theme } from '../theme';
 
 export type AppIconName =
+  | 'home' | 'library' | 'camera' | 'grid' | 'download' | 'heart'
   | 'search' | 'bell' | 'sliders' | 'close' | 'arrow-left' | 'chevron-left'
   | 'plus' | 'check' | 'palette' | 'waveform' | 'theater' | 'book' | 'museum'
   | 'psychology' | 'sparkles' | 'sun' | 'flame' | 'headphones' | 'play' | 'pause'
@@ -19,11 +21,14 @@ type AppIconProps = {
 
 /** A shared, decorative icon; the enclosing control supplies its accessible label. */
 export function AppIcon({ name, size = 22, color = theme.colors.ink, filled = false }: AppIconProps) {
+  const asset = figmaIcons[name];
+  if (asset) {
+    const xml = asset.replace(/stroke="[^"]+"/g, 'stroke="' + color + '"')
+      .replace('fill="none"', filled ? 'fill="' + color + '"' : 'fill="none"');
+    return <SvgXml xml={xml} width={size} height={size} accessible={false} />;
+  }
   let shape: React.ReactNode;
   switch (name) {
-    case 'search':
-      shape = <><Circle cx="10.8" cy="10.8" r="6.8" /><Path d="m16 16 4.5 4.5" /></>;
-      break;
     case 'bell':
       shape = <><Path d="M18 8a6 6 0 0 0-12 0c0 7-2.5 7-2.5 9h17C20.5 15 18 15 18 8Z" /><Path d="M10 21h4M12 2V1" /></>;
       break;
@@ -33,14 +38,8 @@ export function AppIcon({ name, size = 22, color = theme.colors.ink, filled = fa
     case 'close':
       shape = <Path d="m6 6 12 12M18 6 6 18" />;
       break;
-    case 'arrow-left':
-      shape = <Path d="M20 12H4m7-7-7 7 7 7" />;
-      break;
     case 'chevron-left':
       shape = <Path d="m15 5-7 7 7 7" />;
-      break;
-    case 'plus':
-      shape = <Path d="M12 5v14M5 12h14" />;
       break;
     case 'check':
       shape = <Path d="m5 12 4 4L19 6" />;
@@ -78,9 +77,6 @@ export function AppIcon({ name, size = 22, color = theme.colors.ink, filled = fa
     case 'play':
       shape = <Path d="m8 4 12 8-12 8V4Z" fill={filled ? color : 'none'} strokeLinejoin="round" />;
       break;
-    case 'pause':
-      shape = <><Rect x="6" y="4" width="4" height="16" rx="1" fill={filled ? color : 'none'} /><Rect x="14" y="4" width="4" height="16" rx="1" fill={filled ? color : 'none'} /></>;
-      break;
     case 'bookmark':
       shape = <Path d="M6 3h12v18l-6-4-6 4V3Z" fill={filled ? color : 'none'} />;
       break;
@@ -96,9 +92,6 @@ export function AppIcon({ name, size = 22, color = theme.colors.ink, filled = fa
     case 'scan':
       shape = <><Path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" /><Rect x="7" y="7" width="3" height="3" rx=".3" /><Rect x="14" y="7" width="3" height="3" rx=".3" /><Rect x="7" y="14" width="3" height="3" rx=".3" /><Path d="M14 13v2h3m-3 2v1m4-5v5m-2 0h-1" /></>;
       break;
-    case 'user':
-      shape = <><Circle cx="12" cy="12" r="9" /><Circle cx="12" cy="9" r="3" /><Path d="M5.8 18.4a6.5 6.5 0 0 1 12.4 0" /></>;
-      break;
     case 'leaf':
       shape = <><Path d="M20 3c-3 2-9-1-13 3-4.5 4.5-1.8 12.2 3.5 12.2C17 18.2 20 12.5 20 3Z" /><Path d="M4 21 15 10" /></>;
       break;
@@ -107,9 +100,6 @@ export function AppIcon({ name, size = 22, color = theme.colors.ink, filled = fa
       break;
     case 'refresh':
       shape = <><Path d="M20 8a8.5 8.5 0 0 0-14.7-3L3 8m0-5v5h5m-4 8a8.5 8.5 0 0 0 14.7 3l2.3-3m0 5v-5h-5" /></>;
-      break;
-    case 'info':
-      shape = <><Circle cx="12" cy="12" r="9" /><Circle cx="12" cy="7.5" r=".6" fill={color} /><Path d="M12 11v6" /></>;
       break;
   }
   return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" accessible={Platform.OS === 'web' ? undefined : false}>{shape}</Svg>;

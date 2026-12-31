@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api, ApiError } from '../../api/client';
 import type { DiscoveryPageCard, HomeFeedSection } from '../../api/types';
 import { persianNumber } from '../../content/editorial';
 import { theme } from '../../theme';
 import { AppIcon } from '../AppIcon';
-import { Skeleton, SkeletonCircle, SkeletonLine } from '../ui';
+import { SkeletonCircle, SkeletonLine } from '../ui';
 
 type CatalogCategoryPagesProps = {
   categoryId: string;
@@ -120,7 +120,7 @@ function CatalogPageWindow({ sourceKey, sourceType, onOpenPage }: { sourceKey: s
       <View style={styles.errorNotice}>
         <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="تلاش دوباره برای دریافت صفحه‌های این بخش" onPress={() => void load()} style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
-          <AppIcon name="refresh" size={17} color={theme.colors.coralDeep} />
+          <AppIcon name="refresh" size={17} color={theme.colors.link} />
           <Text style={styles.retryText}>تلاش دوباره</Text>
         </Pressable>
       </View>
@@ -128,7 +128,7 @@ function CatalogPageWindow({ sourceKey, sourceType, onOpenPage }: { sourceKey: s
 
     {!loading && !error && pages.length === 0 ? (
       <View style={styles.emptyState}>
-        <AppIcon name="headphones" size={30} color={theme.colors.teal} />
+        <AppIcon name="headphones" size={30} color={theme.colors.secondary} />
         <Text style={styles.emptyTitle}>هنوز صفحه‌ای در این بخش منتشر نشده</Text>
         <Text style={styles.statusText}>شنیدنی‌های این بخش پس از انتشار اینجا دیده می‌شوند.</Text>
       </View>
@@ -142,7 +142,7 @@ function CatalogPageWindow({ sourceKey, sourceType, onOpenPage }: { sourceKey: s
         style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}
       >
         <Text style={styles.loadMoreText}>نمایش بیشتر</Text>
-        <AppIcon name="plus" size={18} color={theme.colors.teal} />
+        <AppIcon name="plus" size={18} color={theme.colors.secondary} />
       </Pressable>
     ) : null}
   </View>;
@@ -161,7 +161,7 @@ function CatalogPageRow({ page, onOpenPage }: { page: DiscoveryPageCard; onOpenP
       <Text numberOfLines={2} style={styles.pageTitle}>{page.title}</Text>
       <Text style={styles.pageMeta}>{persianNumber(page.subscriberCount)} دنبال‌کننده</Text>
     </View>
-    <View style={styles.rowArrow}><AppIcon name="chevron-left" size={20} color={theme.colors.teal} /></View>
+    <View style={styles.rowArrow}><AppIcon name="chevron-left" size={20} color={theme.colors.secondary} /></View>
   </Pressable>;
 }
 
@@ -170,7 +170,7 @@ function CategoryCover({ uri, title }: { uri: string | null; title: string }) {
   useEffect(() => { setFailed(false); }, [uri]);
   return uri && !failed
     ? <Image source={{ uri }} accessibilityLabel={`جلد ${title}`} onError={() => setFailed(true)} style={styles.cover} />
-    : <View style={[styles.cover, styles.coverFallback]}><AppIcon name="headphones" color={theme.colors.teal} size={25} /></View>;
+    : <View style={[styles.cover, styles.coverFallback]}><AppIcon name="headphones" color={theme.colors.secondary} size={25} /></View>;
 }
 
 const styles = StyleSheet.create({
@@ -180,19 +180,19 @@ const styles = StyleSheet.create({
   skeletonCopy: { flex: 1, minWidth: 0 },
   pageRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, minHeight: 90, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, padding: 11, borderRadius: theme.radius.card, marginBottom: 11 },
   cover: { width: 64, height: 68, borderRadius: theme.radius.sm, resizeMode: 'cover' },
-  coverFallback: { backgroundColor: theme.colors.tealTint, alignItems: 'center', justifyContent: 'center' },
+  coverFallback: { backgroundColor: theme.colors.panel, alignItems: 'center', justifyContent: 'center' },
   pageCopy: { flex: 1, minWidth: 0 },
   pageTitle: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 24, color: theme.colors.ink, textAlign: 'right' },
   pageMeta: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 22, color: theme.colors.muted, textAlign: 'right', marginTop: 3 },
   rowArrow: { width: 25, alignItems: 'center', justifyContent: 'center' },
   statusText: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 23, color: theme.colors.muted, textAlign: 'center' },
   errorNotice: { backgroundColor: theme.colors.errorTint, borderRadius: theme.radius.card, padding: 14, marginTop: 3 },
-  errorText: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 25, color: theme.colors.coralDeep, textAlign: 'right' },
+  errorText: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 25, color: theme.colors.link, textAlign: 'right' },
   retryButton: { flexDirection: 'row-reverse', alignSelf: 'flex-end', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 4, marginTop: 4 },
-  retryText: { fontFamily: theme.fontBold, fontSize: 12, color: theme.colors.coralDeep },
-  emptyState: { alignItems: 'center', gap: 10, padding: 24, backgroundColor: theme.colors.tealTint, borderRadius: theme.radius.card },
-  emptyTitle: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 25, color: theme.colors.teal, textAlign: 'center' },
-  loadMore: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: theme.radius.pill, backgroundColor: theme.colors.tealTint, marginTop: 5 },
-  loadMoreText: { fontFamily: theme.fontBold, fontSize: 12, color: theme.colors.teal },
+  retryText: { fontFamily: theme.fontBold, fontSize: 12, color: theme.colors.link },
+  emptyState: { alignItems: 'center', gap: 10, padding: 24, backgroundColor: theme.colors.panel, borderRadius: theme.radius.card },
+  emptyTitle: { fontFamily: theme.fontBold, fontSize: 13, lineHeight: 25, color: theme.colors.secondary, textAlign: 'center' },
+  loadMore: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: theme.radius.pill, backgroundColor: theme.colors.panel, marginTop: 5 },
+  loadMoreText: { fontFamily: theme.fontBold, fontSize: 12, color: theme.colors.secondary },
   pressed: { opacity: 0.7 },
 });

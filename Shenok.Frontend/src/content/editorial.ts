@@ -30,6 +30,4 @@ export const editorialItems: readonly EditorialItem[] = [
   { id: 'reflection', title: 'سکوت و ساز در تاریکی', subtitle: 'تأملی در شنیدن و اندیشیدن', category: 'philosophy', image: require('../../assets/stitch/publisher-music.jpg'), description: 'یک مکث کوتاه در شتاب روزمره؛ فرصتی برای اندیشیدن به تجربه شنیدن و معنای سکوت.' },
 ];
 
-export function persianNumber(value: number | string): string {
-  return String(value).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
-}
+export { persianNumber } from './format';

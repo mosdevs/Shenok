@@ -11,7 +11,6 @@ function fixture(badges, overrides = {}) {
   const hooks = createHooks();
   const { ProfileScreen } = loadTS('src/screens/ProfileScreen.tsx', {
     react: hooks.React, 'react-native': native, '../components/ui': ui,
-    '../content/editorial': { persianNumber: number },
     '../api/client': { api: {
       listeningStats: async () => ({ totalPlays: 12, totalListeningSeconds: 75, completedVoices: 3, lastPlayedAt: '2026-12-30T08:00:00Z' }),
       badges: async () => badges,
@@ -64,7 +63,7 @@ test('خطای ذخیرهٔ پروفایل در پیام فارسی داخل ص�
   await findAll(tree, (node) => node.props?.label === 'ذخیره تغییرات')[0].props.onPress();
   tree = profile.render();
   assert.equal(findAll(tree, (node) => node.type === 'InlineMessage' && node.props.error)[0].props.message, 'ذخیره انجام نشد');
-  assert.equal(findAll(tree, (node) => node.type === 'Field').length, 3);
+  assert.equal(findAll(tree, (node) => node.type === 'Field').length, 4);
   profile.hooks.cleanup();
 });
 

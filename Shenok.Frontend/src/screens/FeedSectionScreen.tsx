@@ -21,5 +21,5 @@ export function FeedSectionScreen({ onBack, sectionKey, title, onOpenPage }: {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
+  pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
 });

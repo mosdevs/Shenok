@@ -5,7 +5,7 @@ const path = require('node:path');
 const { loadTS } = require('./helpers/render-harness.cjs');
 
 function catalog(enabled = true) {
-  const filename = path.resolve(__dirname, '../src/demo/catalog.ts');
+  const filename = path.resolve(__dirname, '../src/demo/samples.ts');
   const assets = [...fs.readFileSync(filename, 'utf8').matchAll(/require[(]'([^']+)'[)]/g)].map((match, index) => [match[1], index + 1]);
   return loadTS('src/demo/catalog.ts', Object.fromEntries(assets), { __DEV__: true, process: { env: { EXPO_PUBLIC_ENABLE_DEMO_CONTENT: String(enabled) } } });
 }
@@ -26,7 +26,9 @@ test('شش ویس گفتاری محلی با جست‌وجوی فارسی و ع�
 });
 
 test('غیرفعال‌کردن نمونه‌ها نتیجهٔ محلی یا مسیر بازکردن نمونه در خروجی واقعی باقی نمی‌گذارد', () => {
-  const { searchTestPages, findDemoPage } = catalog(false);
+  const { searchTestPages, findDemoPage, demoPages, testPages } = catalog(false);
+  assert.deepEqual(demoPages, []);
+  assert.deepEqual(testPages, []);
   assert.deepEqual(searchTestPages('تستی'), []);
   assert.equal(findDemoPage('demo-test-playback'), undefined);
 });

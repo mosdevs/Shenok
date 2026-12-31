@@ -16,6 +16,15 @@ export type UserProfile = {
   verificationStatus: string;
 };
 
+export type PublicProfile = Pick<UserProfile, 'username' | 'displayName' | 'avatarUrl' | 'bio'>;
+export type PageMetadata = { title: string; description?: string | null; coverImageUrl?: string | null };
+export type CreatorPage = PageMetadata & { pageId: string; status: 'Draft' | 'Published' | 'Archived' };
+export type UploadedVoice = { pageId: string; voiceId: string; title: string; packagingStatus: string };
+export type RegisteredWaveform = {
+  waveformId: string; targetType: 'Page' | 'Voice'; targetId: string;
+  layoutVersion: number; code: number; bars: number[];
+};
+
 export type PageCard = {
   id: string;
   title: string;

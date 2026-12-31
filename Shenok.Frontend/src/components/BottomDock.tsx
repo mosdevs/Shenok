@@ -1,73 +1,49 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon, type AppIconName } from './AppIcon';
 import { theme } from '../theme';
 
-export type DockTab = 'home' | 'search' | 'library' | 'profile';
-
-type BottomDockProps = {
-  active?: DockTab;
-  onSelect: (tab: DockTab) => void;
-  onScan: () => void;
-};
-
-type DockItem = { key: DockTab; label: string; icon: AppIconName };
-
-const leftItems: readonly DockItem[] = [
-  { key: 'profile', label: 'پروفایل', icon: 'user' },
-  { key: 'library', label: 'کتابخانه من', icon: 'bookmark' },
-];
-const rightItems: readonly DockItem[] = [
+export type DockTab = 'home' | 'search' | 'scan' | 'library' | 'profile';
+const tabs: readonly { key: DockTab; label: string; icon: AppIconName }[] = [
+  { key: 'home', label: 'خانه', icon: 'home' },
   { key: 'search', label: 'جستجو', icon: 'search' },
-  { key: 'home', label: 'کاوش', icon: 'compass' },
+  { key: 'scan', label: 'اسکن', icon: 'scan' },
+  { key: 'library', label: 'کتابخانه من', icon: 'library' },
+  { key: 'profile', label: 'پروفایل', icon: 'user' },
 ];
 
-export function BottomDock({ active, onSelect, onScan }: BottomDockProps) {
-  const insets = useSafeAreaInsets();
-  const compact = useWindowDimensions().width < 360;
-  const renderItem = (item: DockItem) => {
-    const selected = active === item.key;
-    return <Pressable
-      key={item.key}
-      accessibilityRole="tab"
-      accessibilityLabel={item.label}
-      accessibilityState={{ selected }}
-      aria-selected={selected}
-      onPress={() => onSelect(item.key)}
-      style={({ pressed }) => [styles.item, selected && styles.activeItem, pressed && styles.pressed]}
-    >
-      <AppIcon name={item.icon} size={23} color={selected ? theme.colors.tealDeep : theme.colors.onTeal} filled={selected && item.key === 'home'} />
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.35} style={[styles.label, selected && styles.activeLabel]}>{compact && item.key === 'library' ? 'کتابخانه' : item.label}</Text>
-    </Pressable>;
-  };
-
-  return <View style={[styles.container, { paddingBottom: Math.max(12, insets.bottom) }]}>
-    <View style={styles.dock}>
-      {leftItems.map(renderItem)}
-      <View style={styles.scanSlot}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="اسکن کارت صوتی"
-          accessibilityHint="دوربین یا گالری را برای شناسایی کارت صوتی باز می‌کند"
-          onPress={onScan}
-          style={({ pressed }) => [styles.scan, pressed && styles.scanPressed]}
-        ><AppIcon name="scan" size={31} color={theme.colors.white} /></Pressable>
-      </View>
-      {rightItems.map(renderItem)}
-    </View>
+export function BottomDock({ active, onSelect }: { active: DockTab; onSelect: (tab: DockTab) => void }) {
+  const { bottom } = useSafeAreaInsets();
+  const compact = useWindowDimensions().width < 365;
+  return <View style={[s.container, { paddingBottom: Math.max(12, bottom) }, compact && s.compact]}>
+    <LinearGradient colors={['#30353B', '#1C1F22']} style={s.dock} accessibilityRole="tablist">
+      {tabs.map(({ key, label, icon }) => {
+        const selected = active === key;
+        return <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }} aria-selected={selected}
+          accessibilityLabel={label} onPress={() => onSelect(key)}
+          style={({ pressed }) => [s.item, key === 'library' && s.wide, pressed && s.pressed]}>
+          <View style={[s.glyph, key === 'scan' && s.scan, key === 'scan' && selected && s.scanSelected]}>
+            <AppIcon name={icon} size={22} color={key === 'scan' ? selected ? theme.colors.onPrimary : theme.colors.link : selected ? theme.colors.white : theme.colors.muted} />
+          </View>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.15} adjustsFontSizeToFit style={[s.label, compact && s.smallLabel, selected && s.selected]}>{label}</Text>
+        </Pressable>;
+      })}
+    </LinearGradient>
   </View>;
 }
-
-const styles = StyleSheet.create({
-  container: { width: '100%', paddingHorizontal: theme.spacing.page, paddingTop: 16, backgroundColor: theme.colors.background },
-  dock: { width: '100%', maxWidth: 540, alignSelf: 'center', height: theme.layout.dockHeight, flexDirection: 'row', ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }), alignItems: 'center', paddingHorizontal: 8, borderRadius: 40, backgroundColor: theme.colors.tealDeep, borderWidth: 1, borderColor: theme.colors.teal, ...theme.elevation.md },
-  item: { flex: 1, minWidth: 44, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 24 },
-  activeItem: { backgroundColor: theme.colors.tealTint },
-  label: { fontFamily: theme.fontRegular, fontSize: 11, lineHeight: 19, textAlign: 'center', color: theme.colors.onTeal },
-  activeLabel: { fontFamily: theme.fontBold, color: theme.colors.tealDeep },
-  scanSlot: { width: 72, alignItems: 'center', justifyContent: 'center' },
-  scan: { width: 64, height: 64, transform: [{ translateY: -18 }], alignItems: 'center', justifyContent: 'center', borderRadius: 32, backgroundColor: theme.colors.coral, borderWidth: 4, borderColor: theme.colors.background, ...theme.elevation.md },
-  pressed: { opacity: 0.75 },
-  scanPressed: { opacity: 0.85, transform: [{ translateY: -18 }, { scale: 0.94 }] },
+const s = StyleSheet.create({
+  container: { paddingHorizontal: 16, paddingTop: 12 },
+  compact: { paddingHorizontal: 8 },
+  dock: { flexDirection: 'row-reverse', alignItems: 'center', minHeight: theme.layout.dockHeight, borderRadius: 38, paddingHorizontal: 6, borderWidth: 1, borderColor: '#393F46', ...theme.elevation.md },
+  item: { flex: 1, minHeight: 60, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  wide: { flex: 1.23 },
+  glyph: { height: 32, width: 38, alignItems: 'center', justifyContent: 'center' },
+  scan: { backgroundColor: theme.colors.accentTint, borderRadius: 18 },
+  scanSelected: { backgroundColor: theme.colors.accent },
+  label: { fontSize: 11, lineHeight: 19, fontFamily: theme.fontRegular, color: theme.colors.muted, textAlign: 'center' },
+  smallLabel: { fontSize: 10 },
+  selected: { color: theme.colors.white, fontFamily: theme.fontBold },
+  pressed: { opacity: 0.65 },
 });

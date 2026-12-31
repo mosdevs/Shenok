@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { MainApp } from './src/screens/MainApp';
-import { clearSession, lastStorageErrorSnapshot, loadStoredSession, saveSession, subscribeToSession } from './src/api/client';
+import { lastStorageErrorSnapshot, loadStoredSession, saveSession, subscribeToSession } from './src/api/client';
 import type { AuthTokens } from './src/api/types';
 import { theme } from './src/theme';
 
@@ -33,25 +34,21 @@ export default function App() {
     }
   }
 
-  async function signedOut() {
-    await clearSession();
-  }
-
   if (!ready || (!fontsLoaded && !fontError)) {
-    return <View style={styles.loading}><ActivityIndicator color={theme.colors.coral} /><Text style={styles.loadingText}>در حال آماده‌سازی شنوک…</Text></View>;
+    return <View style={styles.loading}><ActivityIndicator color={theme.colors.accent} /><Text style={styles.loadingText}>در حال آماده‌سازی شنوک…</Text></View>;
   }
 
-  return <SafeAreaProvider style={styles.canvas}><SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
-    <StatusBar barStyle="dark-content" />
+  return <SafeAreaProvider style={styles.canvas}><LinearGradient colors={['#353A40', '#23262B', '#222529', '#353A40']} style={styles.root}><SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
+    <StatusBar barStyle="light-content" />
     {tokens?.accessToken
-      ? <MainApp onSignedOut={signedOut} />
+      ? <MainApp />
       : <AuthScreen onAuthenticated={authenticated} />}
-  </SafeAreaView></SafeAreaProvider>;
+  </SafeAreaView></LinearGradient></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
-  canvas: { flex: 1, backgroundColor: theme.colors.tealDeep },
-  root: { flex: 1, width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', backgroundColor: theme.colors.background },
+  canvas: { flex: 1, backgroundColor: theme.colors.canvas },
+  root: { flex: 1, direction: 'ltr', width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', backgroundColor: 'transparent' },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background, gap: 12 },
   loadingText: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 14 },
 });

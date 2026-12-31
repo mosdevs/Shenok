@@ -3,17 +3,20 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { api, messageFor } from '../api/client';
 import type { PlaylistDetail } from '../api/types';
 import { ActionButton, AsyncState, Card, EmptyNotice, Field, InlineMessage, PageArt, ScreenHeader, SectionTitle } from '../components/ui';
-import { persianNumber } from '../content/editorial';
+import { persianNumber } from '../content/format';
 import { theme } from '../theme';
 
 type PlaylistScreenProps = {
   playlistId: string;
+  titles?: Readonly<Record<string, string>>;
   onBack: () => void;
   onPlay: (voiceId: string, title: string) => void;
 };
 
-export function PlaylistScreen({ playlistId, onBack, onPlay }: PlaylistScreenProps) {
+export function PlaylistScreen({ playlistId, titles = {}, onBack, onPlay }: PlaylistScreenProps) {
   const [playlist, setPlaylist] = useState<PlaylistDetail | null>(null);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [updating, setUpdating] = useState(false);
   const [newName, setNewName] = useState('');
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -35,7 +38,7 @@ export function PlaylistScreen({ playlistId, onBack, onPlay }: PlaylistScreenPro
     finally { if (currentRequest === requestId.current) setLoading(false); }
   }, [playlistId]);
   useEffect(() => {
-    setPlaylist(null); setActionError(''); setNotice(''); setDeleteConfirm(false);
+    setPlaylist(null); setDraft(null); setActionError(''); setNotice(''); setDeleteConfirm(false);
     void load();
     return () => { requestId.current++; };
   }, [load]);
@@ -49,6 +52,24 @@ export function PlaylistScreen({ playlistId, onBack, onPlay }: PlaylistScreenPro
     } catch (e) { setActionError(messageFor(e)); }
     finally { mutationPending.current = false; setSaving(false); }
   }, [newName, playlistId, playlist?.name]);
+
+  const rows = draft ?? playlist?.voices ?? [];
+  const changed = !!draft && (draft.length !== playlist?.voices.length || draft.some((id, index) => id !== playlist?.voices[index]));
+  function move(index: number, delta: -1 | 1) {
+    if (!draft || updating || !draft[index + delta]) return;
+    const next = [...draft];
+    [next[index], next[index + delta]] = [next[index + delta], next[index]];
+    setDraft(next);
+  }
+  async function saveVoices() {
+    if (!playlist || !draft || !changed || mutationPending.current) return;
+    mutationPending.current = true; setUpdating(true); setActionError('');
+    try {
+      await api.replacePlaylistVoices(playlistId, draft);
+      setPlaylist({ ...playlist, voices: draft }); setDraft(null); setNotice('قسمت‌های فهرست به‌روز شدند.');
+    } catch (e) { setActionError(messageFor(e)); }
+    finally { mutationPending.current = false; setUpdating(false); }
+  }
 
   const remove = useCallback(async () => {
     if (mutationPending.current) return;
@@ -68,15 +89,38 @@ export function PlaylistScreen({ playlistId, onBack, onPlay }: PlaylistScreenPro
         <View style={styles.heroBadge}><Text style={styles.heroCount}>{persianNumber(playlist.voices.length)} قسمت</Text></View>
       </View>
       <Card style={styles.manageCard} elevation="none">
-        <Field label="نام فهرست" value={newName} onChangeText={setNewName} editable={!saving && !deleting} maxLength={200} />
+        <Field label="نام فهرست" value={newName} onChangeText={setNewName} editable={!saving && !deleting && !draft} maxLength={200} />
         {actionError ? <InlineMessage message={actionError} error /> : null}
         {notice ? <InlineMessage message={notice} /> : null}
-        <View style={styles.inlineActions}><ActionButton label="تغییر نام" onPress={rename} loading={saving} disabled={deleting || !newName.trim() || newName.trim() === playlist.name} style={styles.action} /><ActionButton label="حذف فهرست" variant="quiet" onPress={() => setDeleteConfirm(true)} disabled={saving || deleting} style={styles.action} /></View>
+        <View style={styles.inlineActions}><ActionButton label="تغییر نام" onPress={rename} loading={saving} disabled={!!draft || deleting || !newName.trim() || newName.trim() === playlist.name} style={styles.action} /><ActionButton label="حذف فهرست" variant="quiet" onPress={() => setDeleteConfirm(true)} disabled={!!draft || saving || deleting} style={styles.action} /></View>
       </Card>
-      <SectionTitle title={`قسمت‌ها · ${persianNumber(playlist.voices.length)}`} />
-      {!playlist.voices.length ? <EmptyNotice title="فهرست خالی است" detail="از صفحه پادکست، قسمت‌ها را با دکمه افزودن به فهرست اضافه کنید." /> : playlist.voices.map((voiceId, index) => {
-        const title = `قسمت ${persianNumber(index + 1)}`;
-        return <Pressable key={voiceId} accessibilityRole="button" accessibilityLabel={`پخش ${title}`} onPress={() => onPlay(voiceId, title)} style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}><PageArt title={title} size={56} /><View style={styles.rowText}><Text style={styles.rowTitle}>{title}</Text><Text style={styles.rowMeta}>برای پخش لمس کنید</Text></View><Text style={styles.playInline}>پخش</Text></Pressable>;
+      <SectionTitle title={'قسمت‌ها · ' + persianNumber(rows.length)}
+        action={playlist.voices.length && !draft && !saving && !deleting ? 'ویرایش قسمت‌ها' : undefined}
+        onAction={() => { setDraft([...playlist.voices]); setNotice(''); setActionError(''); }} />
+      {draft && <>
+        <Text style={styles.rowMeta}>با پیکان‌ها ترتیب را تغییر دهید. حذف قسمت از این فهرست فقط پس از ذخیره انجام می‌شود.</Text>
+        <View style={[styles.inlineActions, styles.editBar]}>
+          <ActionButton label="ذخیره تغییرات" onPress={saveVoices} loading={updating} disabled={!changed} style={styles.action} />
+          <ActionButton label="انصراف" variant="secondary" onPress={() => { setDraft(null); setActionError(''); }} disabled={updating} style={styles.action} />
+        </View>
+      </>}
+      {!rows.length && !draft ? <EmptyNotice title="فهرست خالی است" detail="در صفحهٔ هر صدا، قسمت‌های دلخواه را به فهرست اضافه کنید." /> : rows.map((voiceId, index) => {
+        const title = titles[voiceId] || 'قسمت ' + persianNumber(playlist.voices.indexOf(voiceId) + 1);
+        if (draft) return <View key={voiceId} style={[styles.listRow, styles.editRow]}>
+          <Text numberOfLines={2} style={[styles.rowTitle, styles.rowText]}>{title}</Text>
+          {([-1, 1] as const).map(delta => {
+            const disabled = updating || !rows[index + delta];
+            return <Pressable key={delta} accessibilityRole="button" accessibilityLabel={'انتقال ' + title + (delta > 0 ? ' به پایین' : ' به بالا')}
+              onPress={() => move(index, delta)} disabled={disabled} style={[styles.step, disabled && styles.dim]}>
+              <Text style={styles.stepText}>{delta === 1 ? '↓' : '↑'}</Text>
+            </Pressable>;
+          })}
+          <Pressable accessibilityRole="button" accessibilityLabel={'حذف ' + title + ' از فهرست'} disabled={updating}
+            onPress={() => setDraft(draft.filter((_, i) => i !== index))} style={styles.step}><Text style={styles.removeLabel}>حذف</Text></Pressable>
+        </View>;
+        return <Pressable key={voiceId} accessibilityRole="button" accessibilityLabel={'پخش ' + title} onPress={() => onPlay(voiceId, title)} style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}>
+          <PageArt title={title} size={54} /><View style={styles.rowText}><Text style={styles.rowTitle}>{title}</Text></View><Text style={styles.playInline}>پخش</Text>
+        </Pressable>;
       })}
     </> : null}
     </AsyncState>
@@ -95,21 +139,27 @@ export function PlaylistScreen({ playlistId, onBack, onPlay }: PlaylistScreenPro
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: theme.colors.background },
-  pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
-  playlistHero: { backgroundColor: theme.colors.tealDeep, borderRadius: theme.radius.panel, padding: 22, marginTop: 4, marginBottom: 18 },
-  heroEyebrow: { color: theme.colors.tealTint, fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 23, textAlign: 'right' },
-  heroTitle: { color: theme.colors.onTeal, fontFamily: theme.fontBold, fontSize: 25, lineHeight: 42, textAlign: 'right', marginTop: 6 },
-  heroBadge: { alignSelf: 'flex-end', backgroundColor: theme.colors.coralTint, borderRadius: theme.radius.pill, paddingHorizontal: 13, paddingVertical: 5, marginTop: 16 },
-  heroCount: { color: theme.colors.coralDeep, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 23 },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
+  pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
+  playlistHero: { backgroundColor: theme.colors.surface, ...theme.elevation.md, borderRadius: theme.radius.panel, padding: 22, marginTop: 4, marginBottom: 18 },
+  heroEyebrow: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 23, textAlign: 'right' },
+  heroTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 25, lineHeight: 42, textAlign: 'right', marginTop: 6 },
+  heroBadge: { alignSelf: 'flex-end', backgroundColor: theme.colors.accentTint, borderRadius: theme.radius.pill, paddingHorizontal: 13, paddingVertical: 5, marginTop: 16 },
+  heroCount: { color: theme.colors.link, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 23 },
   manageCard: { borderColor: theme.colors.line },
   inlineActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 9, alignItems: 'center', width: '100%' },
   action: { flex: 1, minWidth: 100 },
   listRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, borderRadius: theme.radius.card, padding: 12, marginBottom: 10 },
+  editBar: { marginVertical: 14 },
+  editRow: { padding: 8, gap: 6 },
+  step: { minHeight: 44, minWidth: 44, backgroundColor: theme.colors.surfaceSoft, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  stepText: { color: theme.colors.link, fontSize: 20, fontFamily: theme.fontBold },
+  removeLabel: { color: theme.colors.error, fontSize: 12, fontFamily: theme.fontBold },
+  dim: { opacity: 0.35 },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'right' },
   rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', marginTop: 4, lineHeight: 22 },
-  playInline: { color: theme.colors.coralDeep, fontFamily: theme.fontBold, fontSize: 13, lineHeight: 24, paddingHorizontal: 7 },
+  playInline: { color: theme.colors.link, fontFamily: theme.fontBold, fontSize: 13, lineHeight: 24, paddingHorizontal: 7 },
   pressed: { opacity: theme.motion.pressOpacity },
   dialogBackdrop: { flex: 1, justifyContent: 'center', backgroundColor: theme.colors.overlayBackdrop, padding: 24 },
   dialog: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 12 },

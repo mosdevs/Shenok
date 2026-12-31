@@ -1,12 +1,11 @@
-
 {
   "expo": {
-    "name": "Shenok",
+    "name": "شنوک",
     "slug": "shenok-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "icon": "./assets/shenok/icon.png",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "dev.shenok.mobile",
@@ -19,18 +18,25 @@
       "package": "dev.shenok.mobile",
       "usesCleartextTraffic": true,
       "adaptiveIcon": {
-        "backgroundColor": "#FCF9F8",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#26ABF7",
+        "foregroundImage": "./assets/shenok/icon.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/shenok/icon.png",
+      "lang": "fa",
+      "themeColor": "#23262B",
+      "description": "شنوک، اسکن کارت صوتی و شنیدن صداهای دلخواه"
     },
     "plugins": [
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-secure-store",
       [
         "expo-image-picker",
@@ -40,7 +46,14 @@
           "microphonePermission": false
         }
       ],
-      "expo-camera",
+      [
+        "expo-camera",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "cameraPermission": "شنوک برای اسکن موج صوتی چاپ‌شده از دوربین استفاده می‌کند."
+        }
+      ],
       "expo-document-picker"
     ]
   }

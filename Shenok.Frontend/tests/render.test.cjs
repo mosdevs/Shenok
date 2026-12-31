@@ -167,7 +167,7 @@ for (const screen of ['PageDetailScreen', 'StoreScreen']) {
     const fail = async () => { throw new Error('خطای آزمایشی سرور'); };
     const Component = loadTS('src/screens/' + screen + '.tsx', {
       react: hooks.React, 'react-native': native,
-      '../api/client': { api: { getPage: fail, listFavorites: async () => [], getStoreProduct: fail }, messageFor: (error) => error.message },
+      '../api/client': { api: { getPage: fail, isFavorite: async () => false, getStoreProduct: fail }, messageFor: (error) => error.message },
       '../components/ui': ui, '../components/home/ListRows': { VoiceRow: 'VoiceRow' },
     })[screen];
     const props = { pageId: 'p', onBack() {} };
@@ -211,7 +211,7 @@ test('پخش پس از تکمیل seek ادامه می‌یابد و خطای se
   const { PlayerScreen } = loadTS('src/screens/PlayerScreen.tsx', {
     react: hooks.React, 'react-native': native,
     'expo-audio': { useAudioPlayer: () => player, useAudioPlayerStatus: () => status, setAudioModeAsync: async () => {} },
-    '../api/client': { api: { reportProgress: async () => {} }, messageFor: (error) => error.message },
+    '../api/client': { api: { sessionGeneration: (() => 0), reportProgress: async () => {} }, messageFor: (error) => error.message },
     '../components/ui': ui,
   });
   const props = { route: { voiceId: 'v', audioUrl: 'https://example.test/audio', title: 'صدا', resumeAt: 20, duration: 60 }, onBack() {}, onStore() {}, onDownload() {} };

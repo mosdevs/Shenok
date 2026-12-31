@@ -1,22 +1,25 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { api, makeClientId, messageFor } from '../api/client';
 import type { ScanResult } from '../api/types';
 import { ActionButton, Card, ScreenHeader } from '../components/ui';
+import { AppIcon } from '../components/AppIcon';
 import { theme } from '../theme';
 
 type ScanScreenProps = {
+  active?: boolean;
   onBack: () => void;
   onOpenPage: (id: string) => void;
   onPlay: (result: ScanResult) => void;
 };
 
-export function ScanScreen({ onBack, onOpenPage, onPlay }: ScanScreenProps) {
+export function ScanScreen({ active = true, onBack, onOpenPage, onPlay }: ScanScreenProps) {
   const camera = useRef<CameraView>(null);
   const [permissionResponse, requestPermission] = useCameraPermissions();
   const permissionStatus = permissionResponse?.status ?? 'undetermined';
+  const [following, setFollowing] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,10 +29,11 @@ export function ScanScreen({ onBack, onOpenPage, onPlay }: ScanScreenProps) {
   const lastScan = useRef<{ file: { uri: string; name: string; type: string }; id: string } | null>(null);
 
   useEffect(() => {
-    if (permissionStatus === 'undetermined') {
+    if (!active) { setCameraReady(false); return; }
+    if (permissionResponse && permissionStatus === 'undetermined') {
       requestPermission().catch((e) => setError(messageFor(e)));
     }
-  }, [permissionStatus, requestPermission]);
+  }, [active, !!permissionResponse, permissionStatus, requestPermission]);
 
   const openSettings = useCallback(() => {
     Linking.openSettings().catch((e) => setError(messageFor(e)));
@@ -58,10 +62,10 @@ export function ScanScreen({ onBack, onOpenPage, onPlay }: ScanScreenProps) {
   // A new camera session captures once. Errors and gallery cancellation keep
   // auto-capture stopped until the user explicitly starts another operation.
   useEffect(() => {
-    if (permissionStatus !== 'granted' || !cameraReady || busy || result || captured) return;
+    if (!active || permissionStatus !== 'granted' || !cameraReady || busy || result || captured) return;
     const timer = setTimeout(() => { void capture(); }, 700);
     return () => clearTimeout(timer);
-  }, [permissionStatus, cameraReady, busy, result, captured, capture]);
+  }, [active, permissionStatus, cameraReady, busy, result, captured, capture]);
 
   const pickFromGallery = useCallback(async () => {
     if (operation.current) return;
@@ -90,49 +94,51 @@ export function ScanScreen({ onBack, onOpenPage, onPlay }: ScanScreenProps) {
   }, [scanAsset]);
 
   const follow = useCallback(async () => {
-    if (!result) return;
-    try { await api.followPage(result.page.id); Alert.alert('دنبال شد', 'این صفحه به فهرست دنبال‌شده‌ها اضافه شد.'); }
-    catch (e) { Alert.alert('امکان دنبال‌کردن نیست', messageFor(e)); }
-  }, [result]);
+    if (!result || following) return;
+    setFollowing(true); setError('');
+    try {
+      await api.followPage(result.page.id);
+      setResult(current => current === result ? { ...result, promptFollow: false } : current);
+    } catch (e) { setError(messageFor(e)); }
+    finally { setFollowing(false); }
+  }, [result, following]);
 
+  if (!active) return null;
   const resultCard = result ? <Card style={styles.scanResult}>
         <Text style={styles.eyebrow}>پیدا شد</Text>
         <Text style={styles.rowTitle}>{result.voice.title}</Text>
         <Text style={styles.rowMeta}>{result.page.title} · ادامه از {formatTime(result.resumePositionSeconds)}</Text>
         <View style={styles.inlineActions}>
           <ActionButton label="پخش قسمت" onPress={() => onPlay(result)} style={{ flex: 1 }} />
-          {result.promptFollow ? <ActionButton label="دنبال کردن" variant="secondary" onPress={follow} style={{ flex: 1 }} /> : null}
+          {result.promptFollow ? <ActionButton label="دنبال کردن" variant="secondary" loading={following} onPress={follow} style={{ flex: 1 }} /> : null}
         </View>
-        <PressableRegion onPress={() => onOpenPage(result.page.id)}><Text style={styles.link}>رفتن به صفحه پادکست</Text></PressableRegion>
+        <PressableRegion onPress={() => onOpenPage(result.page.id)}><Text style={styles.link}>رفتن به صفحهٔ صدا</Text></PressableRegion>
       </Card> : null;
 
-  if (permissionStatus === 'undetermined') {
+  const bars = <View style={styles.wave} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    {[6,16,10,22,8,18,27,14,9,20,31,15,24,10,18,7,21,12,28,16,8,14,7].map((height, i) =>
+      <View key={i} style={[styles.bar, { height }]} />)}
+  </View>;
+  if (result) return <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
+    <ScreenHeader title="اسکن کارت صوتی" onBack={onBack} />
+    {bars}{resultCard}
+    {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+    <ActionButton label="اسکن یک کارت دیگر" variant="secondary" onPress={() => { lastScan.current = null; setCaptured(false); setCameraReady(false); setResult(null); setError(''); }} />
+  </ScrollView>;
+  if (permissionStatus !== 'granted') {
+    const denied = permissionStatus === 'denied';
     return <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
       <ScreenHeader title="اسکن کارت صوتی" onBack={onBack} />
-      <Card style={styles.permissionCard}>
-        <Text style={styles.permissionTitle}>برای اسکن کارت صوتی به دوربین نیاز است</Text>
-        <Text style={styles.permissionDetail}>دوربین فعال شود تا الگو در کادر شناسایی شود.</Text>
-        <ActionButton label="اجازه دسترسی به دوربین" onPress={() => { requestPermission().catch((e) => setError(messageFor(e))); }} style={{ marginTop: 14 }} />
-        <ActionButton label="انتخاب از گالری" onPress={pickFromGallery} disabled={busy} variant="secondary" style={{ marginTop: 10 }} />
-        {error ? <><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>{lastScan.current ? <ActionButton label="تلاش دوباره با همین تصویر" onPress={retryScan} disabled={busy} variant="secondary" style={{ marginTop: 10 }} /> : null}</> : null}
-      </Card>
-      {resultCard}
-    </ScrollView>;
-  }
-
-  if (permissionStatus === 'denied') {
-    return <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
-      <ScreenHeader title="اسکن کارت صوتی" onBack={onBack} />
-      <Card style={styles.permissionCard}>
-        <Text style={styles.permissionTitle}>دسترسی به دوربین رد شده است</Text>
-        <Text style={styles.permissionDetail}>اسکن با دوربین امکان‌پذیر نیست. اجازه دسترسی را در تنظیمات برنامه فعال کنید یا تصویر را از گالری انتخاب کنید.</Text>
-        <View style={styles.permissionActions}>
-          <ActionButton label="باز کردن تنظیمات" onPress={openSettings} style={{ flex: 1 }} />
-          <ActionButton label="انتخاب از گالری" onPress={pickFromGallery} disabled={busy} variant="secondary" style={{ flex: 1 }} />
-        </View>
-        {error ? <><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>{lastScan.current ? <ActionButton label="تلاش دوباره با همین تصویر" onPress={retryScan} disabled={busy} variant="secondary" style={{ marginTop: 10 }} /> : null}</> : null}
-      </Card>
-      {resultCard}
+      <View style={styles.permissionCard}>
+        <View style={styles.lens}><AppIcon name="camera" size={54} color={theme.colors.ink} /></View>
+        {bars}
+        <Text style={styles.permissionTitle}>{denied ? 'دسترسی به دوربین رد شده است' : 'اسکن با دوربین'}</Text>
+        <Text style={styles.permissionDetail}>{denied ? 'دسترسی دوربین را در تنظیمات ' + (Platform.OS === 'web' ? 'مرورگر' : 'برنامه') + ' فعال کنید یا تصویر کارت را انتخاب کنید.' : 'برای خواندن موج صوتی روی کارت، به شنوک اجازهٔ استفاده از دوربین را بدهید.'}</Text>
+      </View>
+      <ActionButton label="انتخاب از گالری" onPress={pickFromGallery} loading={busy} />
+      {denied && Platform.OS !== 'web' ? <ActionButton label="باز کردن تنظیمات" variant="secondary" onPress={openSettings} style={{ marginTop: 12 }} /> : null}
+      {!denied || permissionResponse?.canAskAgain ? <ActionButton label="اجازه دسترسی به دوربین" variant="secondary" onPress={() => { requestPermission().catch(e => setError(messageFor(e))); }} style={{ marginTop: 12 }} /> : null}
+      {error ? <><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>{lastScan.current ? <ActionButton label="تلاش دوباره با همین تصویر" onPress={retryScan} disabled={busy} variant="secondary" style={{ marginTop: 10 }} /> : null}</> : null}
     </ScrollView>;
   }
 
@@ -146,22 +152,21 @@ export function ScanScreen({ onBack, onOpenPage, onPlay }: ScanScreenProps) {
         active={true}
         flash="off"
         onCameraReady={() => setCameraReady(true)}
-        onMountError={(event) => { setCaptured(true); setCameraReady(false); setError(event.message); }}
+        onMountError={() => { setCaptured(true); setCameraReady(false); setError('دوربین آماده نشد. تصویر را از گالری انتخاب کنید.'); }}
       />
       <View style={styles.frameOverlay}>
-        <View style={styles.scanCorners}><Text style={styles.scanBars}>▂ ▅ ▃ ▆ ▄ ▇ ▂ ▅ ▃ ▆</Text></View>
+        <View style={styles.scanCorners} />
         <Text style={styles.scanHint}>الگوی موج صوتی چاپ‌شده را داخل کادر قرار دهید</Text>
       </View>
-      {busy ? <View style={[StyleSheet.absoluteFill, styles.processingOverlay]}><ActivityIndicator color={theme.colors.coral} size="large" /><Text style={styles.processingText}>در حال شناسایی موج صوتی…</Text></View> : null}
-      {!cameraReady && !busy && !result ? <View style={[StyleSheet.absoluteFill, styles.readyOverlay]}><ActivityIndicator color={theme.colors.coral} /><Text style={styles.processingText}>دوربین در حال راه‌اندازی…</Text></View> : null}
+      {busy ? <View style={[StyleSheet.absoluteFill, styles.processingOverlay]}><ActivityIndicator color={theme.colors.accent} size="large" /><Text style={styles.processingText}>در حال شناسایی موج صوتی…</Text></View> : null}
+      {!cameraReady && !busy && !error ? <View style={[StyleSheet.absoluteFill, styles.readyOverlay]}><ActivityIndicator color={theme.colors.accent} /><Text style={styles.processingText}>دوربین در حال راه‌اندازی…</Text></View> : null}
     </Card>
     {error ? <Card style={styles.errorCard}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>{lastScan.current ? <ActionButton label="تلاش دوباره با همین تصویر" onPress={retryScan} disabled={busy} variant="secondary" style={{ marginTop: 10 }} /> : null}</Card> : null}
     <View style={styles.buttonRow}>
-      <ActionButton label="گرفتن عکس دوباره" onPress={capture} disabled={busy || !cameraReady} variant="secondary" style={{ flex: 1 }} />
+      <ActionButton label={captured ? 'گرفتن عکس دوباره' : 'گرفتن عکس'} onPress={capture} disabled={busy || !cameraReady} variant="secondary" style={{ flex: 1 }} />
       <ActionButton label="انتخاب از گالری" onPress={pickFromGallery} disabled={busy} variant="secondary" style={{ flex: 1 }} />
     </View>
-    <Text style={styles.footerNote}>این الگو QR code نیست؛ تصویر موج صوتی چاپ‌شده را اسکن کنید.</Text>
-    {resultCard}
+    {bars}
   </ScrollView>;
 }
 
@@ -174,33 +179,33 @@ function formatTime(seconds: number): string {
   const total = Math.floor(seconds);
   const mins = Math.floor(total / 60);
   const secs = `${total % 60}`.padStart(2, '0');
-  return `${mins}:${secs}`;
+  return (mins + ':' + secs).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: theme.colors.background },
-  pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
-  permissionCard: { padding: 24, alignItems: 'center', marginTop: 30, backgroundColor: theme.colors.tealTint, borderColor: theme.colors.teal },
-  permissionTitle: { color: theme.colors.tealDeep, fontSize: 15, fontFamily: theme.fontBold, textAlign: 'center', marginBottom: 6 },
-  permissionDetail: { color: theme.colors.tealDeep, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 20, marginBottom: 18 },
-  permissionActions: { flexDirection: 'row-reverse', gap: 8, width: '100%' },
-  eyebrow: { color: theme.colors.coralDeep, fontSize: 11, fontFamily: theme.fontBold, textAlign: 'right', marginBottom: 5 },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
+  pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
+  permissionCard: { padding: 24, alignItems: 'center', marginBottom: 24, backgroundColor: '#141618', borderRadius: 28 },
+  lens: { width: 124, height: 124, marginTop: 16, backgroundColor: '#08090B', alignItems: 'center', justifyContent: 'center', borderRadius: 32 },
+  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, marginVertical: 26 },
+  bar: { width: 3, borderRadius: 2, backgroundColor: theme.colors.white },
+  permissionTitle: { color: theme.colors.heading, fontSize: 15, fontFamily: theme.fontBold, textAlign: 'center', marginBottom: 6 },
+  permissionDetail: { color: theme.colors.heading, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 20, marginBottom: 18 },
+  eyebrow: { color: theme.colors.link, fontSize: 11, fontFamily: theme.fontBold, textAlign: 'right', marginBottom: 5 },
   scanPreview: { height: 360, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', marginTop: 6, overflow: 'hidden' },
   frameOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 12 },
-  scanCorners: { width: '90%', height: 145, borderWidth: 2, borderColor: theme.colors.coral, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  scanBars: { color: theme.colors.white, fontFamily: theme.fontRegular, fontSize: 20, letterSpacing: 1 },
-  scanHint: { color: theme.colors.white, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', backgroundColor: 'rgba(0,0,0,0.35)', paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'center', borderRadius: 6 },
+  scanCorners: { width: '90%', height: 145, borderWidth: 2, borderColor: theme.colors.accent, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  scanHint: { marginTop: 22, color: theme.colors.white, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', backgroundColor: 'rgba(0,0,0,0.35)', paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'center', borderRadius: 6 },
   processingOverlay: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   processingText: { color: theme.colors.white, fontSize: 13, marginTop: 8, fontFamily: theme.fontBold },
   readyOverlay: { alignItems: 'center', justifyContent: 'center', gap: 8 },
-  scanResult: { marginVertical: 12, backgroundColor: theme.colors.tealTint, borderColor: theme.colors.teal },
+  scanResult: { marginVertical: 12, backgroundColor: theme.colors.panel, borderColor: theme.colors.secondary },
   inlineActions: { flexDirection: 'row-reverse', gap: 9, alignItems: 'center', width: '100%', marginTop: 15 },
   buttonRow: { flexDirection: 'row-reverse', gap: 9, width: '100%', marginTop: 14 },
-  rowTitle: { color: theme.colors.tealDeep, fontSize: 15, fontFamily: theme.fontBold, textAlign: 'right' },
-  rowMeta: { color: theme.colors.tealDeep, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', marginTop: 5, lineHeight: 18 },
-  link: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 13, textAlign: 'right', marginTop: 8 },
+  rowTitle: { color: theme.colors.heading, fontSize: 15, fontFamily: theme.fontBold, textAlign: 'right' },
+  rowMeta: { color: theme.colors.heading, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', marginTop: 5, lineHeight: 18 },
+  link: { color: theme.colors.heading, fontFamily: theme.fontBold, fontSize: 13, textAlign: 'right', marginTop: 8 },
   pressable: { minHeight: 44, paddingVertical: 6, justifyContent: 'center' },
   errorCard: { padding: 16, alignItems: 'center', marginTop: 10, backgroundColor: theme.colors.errorTint, borderColor: theme.colors.error },
-  errorText: { color: theme.colors.error, fontSize: 13, textAlign: 'center', fontFamily: theme.fontBold },
-  footerNote: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 11, textAlign: 'center', lineHeight: 18, marginTop: 16 },
+  errorText: { paddingVertical: 10, color: theme.colors.error, fontSize: 13, textAlign: 'center', fontFamily: theme.fontBold },
 });

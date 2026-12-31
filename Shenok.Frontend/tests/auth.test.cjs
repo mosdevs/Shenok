@@ -55,6 +55,8 @@ test('registration confirms against the phone channel when both contacts were su
     confirmOtp: async (body) => { confirmed.push(body); return { accessToken: 'test-access' }; },
   });
   findAll(fixture.render(), (item) => item.type === 'Pressable' && item.props.accessibilityLabel === 'حساب ندارید؟ ثبت‌نام کنید')[0].props.onPress();
+  fixture.field('نام کاربری', 'listener');
+  fixture.field('نام نمایشی', 'شنونده');
   fixture.field('ایمیل', 'user@example.test');
   fixture.field('شماره موبایل', '09120000000');
   await fixture.action('ایجاد حساب کاربری');

@@ -22,13 +22,13 @@ function fixture(options = {}) {
     play: () => { plays++; }, pause: () => { pauses++; }, setPlaybackRate: (value) => { rates.push(value); },
   };
   const props = {
-    route: { kind: 'player', voiceId: 'voice', title: 'صدای آزمایشی', audioUrl: 'https://example.test/playlist.m3u8', duration: 60, resumeAt: 0, pageId: 'page', ...options.route },
+    route: { kind: 'player', playSessionId: 'single-session', voiceId: 'voice', title: 'صدای آزمایشی', audioUrl: 'https://example.test/playlist.m3u8', duration: 60, resumeAt: 0, pageId: 'page', ...options.route },
     onBack: () => { backs++; }, onStore() {}, onDownload() {},
   };
   const { PlayerScreen } = loadTS('src/screens/PlayerScreen.tsx', {
     react: hooks.React, 'react-native': native, '../components/ui': ui,
     'expo-audio': { useAudioPlayer: () => player, useAudioPlayerStatus: () => status, setAudioModeAsync: async () => {} },
-    '../api/client': { api: { reportProgress: async (voiceId, body) => { reports.push({ voiceId, ...body }); if (options.reportProgress) await options.reportProgress(body); } }, messageFor: (error) => error.message },
+    '../api/client': { api: { sessionGeneration: options.sessionGeneration ?? (() => 0), reportProgress: async (voiceId, body) => { reports.push({ voiceId, ...body }); if (options.reportProgress) await options.reportProgress(body); } }, messageFor: (error) => error.message },
   }, { setInterval: (callback) => { intervals.add(callback); return callback; }, clearInterval: (callback) => intervals.delete(callback) });
   return {
     hooks, status, player, reports, seeks, rates, intervals, props,
@@ -184,4 +184,33 @@ test('فایل نمونه در مکث، جابه‌جایی، پایان و خر
   screen.render(); screen.hooks.flushEffects();
   screen.hooks.cleanup(); await tick();
   assert.equal(screen.reports.length, 0);
+});
+
+test('درخواست گزارش در صف پس از خروج از حساب دوباره ارسال نمی‌شود', async () => {
+  let generation = 1;
+  let release;
+  const screen = fixture({ sessionGeneration: () => generation, reportProgress: () => new Promise(resolve => { release = resolve; }) });
+  const first = await screen.start();
+  control(first, 'مکث').props.onPress();
+  await tick();
+  control(screen.render(), '۱۵ ثانیه جلو').props.onPress();
+  await tick();
+  generation++;
+  screen.hooks.cleanup(); release(); await tick();
+  assert.equal(screen.reports.length, 1);
+  assert.equal(screen.reports[0].playSessionId, 'single-session');
+});
+
+test('پخش‌کنندهٔ کوچک در خطای دریافت امکان تمدید لینک از محل توقف را دارد', async () => {
+  const screen = fixture({ status: { isLoaded: false, playing: false, error: 'خطای پخش' }, route: { resumeAt: 21 } });
+  let retry;
+  let expanded = false;
+  Object.assign(screen.props, { minimized: true, onRetry: position => { retry = position; }, onExpand: () => { expanded = true; } });
+  const tree = await screen.start();
+  control(tree, 'تلاش دوباره برای پخش').props.onPress();
+  control(tree, 'باز کردن پخش‌کننده صدای آزمایشی').props.onPress();
+  assert.equal(retry, 21);
+  assert.equal(expanded, true);
+  assert.equal(screen.plays, 0);
+  screen.hooks.cleanup();
 });

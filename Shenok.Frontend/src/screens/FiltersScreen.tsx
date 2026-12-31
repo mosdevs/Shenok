@@ -36,7 +36,7 @@ export function FiltersScreen({ onBack, onOpenCategory }: { onBack: () => void; 
   if (loading) {
     return <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
       <ScreenHeader title="دنیای شنیدنی شما" onBack={onBack} />
-      <ActivityIndicator color={theme.colors.coral} style={{ marginTop: 24 }} />
+      <ActivityIndicator color={theme.colors.accent} style={{ marginTop: 24 }} />
     </ScrollView>;
   }
 
@@ -54,8 +54,8 @@ export function FiltersScreen({ onBack, onOpenCategory }: { onBack: () => void; 
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: theme.colors.background },
-  pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
-  description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 27, color: theme.colors.tealDeep, textAlign: 'right', marginVertical: 12, padding: 16, backgroundColor: theme.colors.tealTint, borderRadius: theme.radius.md },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
+  pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
+  description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 27, color: theme.colors.heading, textAlign: 'right', marginVertical: 12, padding: 16, backgroundColor: theme.colors.panel, borderRadius: theme.radius.md },
   categoryGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', gap: 11, marginBottom: 2 },
 });

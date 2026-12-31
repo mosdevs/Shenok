@@ -17,6 +17,8 @@ function loadTS(relativePath, mocks = {}, globals = {}) {
     }).outputText;
     function localRequire(specifier) {
       if (Object.hasOwn(mocks, specifier)) return mocks[specifier];
+      if (specifier === 'react-native-svg') return { SvgXml: 'SvgXml' };
+      if (specifier === 'expo-linear-gradient') return { LinearGradient: 'LinearGradient' };
       if (!specifier.startsWith('.')) return require(specifier);
       const base = path.resolve(path.dirname(filename), specifier);
       const resolved = [base, base + '.ts', base + '.tsx', base + '.js', path.join(base, 'index.ts')].find((file) => fs.existsSync(file) && fs.statSync(file).isFile());

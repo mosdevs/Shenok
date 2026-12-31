@@ -10,6 +10,11 @@ import type {
   DownloadItem,
   HomeFeed,
   PageCard,
+  PublicProfile,
+  PageMetadata,
+  CreatorPage,
+  UploadedVoice,
+  RegisteredWaveform,
   PageDetail,
   Playback,
   PlaylistDetail,
@@ -50,6 +55,11 @@ let expiresAt: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
 let lastStorageError: Error | null = null;
 let sessionVersion = 0;
+// نوسازی توکن برای همان کاربر است. با تغییر حساب نباید درخواست‌های قبلی را دوباره فرستاد.
+let sessionGeneration = 0;
+function ensureCurrentSession(generation: number) {
+  if (generation !== sessionGeneration) throw new ApiError(401, { detail: 'نشست شما تغییر کرده است.' });
+}
 let sessionStorageWork: Promise<void> = Promise.resolve();
 const sessionListeners = new Set<(tokens: AuthTokens | null) => void>();
 
@@ -136,6 +146,12 @@ export async function loadStoredSession(): Promise<AuthTokens | null> {
 }
 
 export async function saveSession(tokens: AuthTokens): Promise<void> {
+  sessionGeneration++;
+  refreshInFlight = null;
+  return storeTokens(tokens);
+}
+
+async function storeTokens(tokens: AuthTokens): Promise<void> {
   const version = ++sessionVersion;
   accessToken = tokens.accessToken;
   refreshToken = tokens.refreshToken;
@@ -146,6 +162,8 @@ export async function saveSession(tokens: AuthTokens): Promise<void> {
 }
 
 export async function clearSession(): Promise<void> {
+  sessionGeneration++;
+  refreshInFlight = null;
   const version = ++sessionVersion;
   accessToken = null;
   refreshToken = null;
@@ -197,7 +215,7 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = 2
 async function refreshTokens(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   if (!refreshToken) return false;
-  const version = sessionVersion;
+  const generation = sessionGeneration;
   const token = refreshToken;
   refreshInFlight = (async () => {
     try {
@@ -206,14 +224,14 @@ async function refreshTokens(): Promise<boolean> {
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: token }),
       });
-      if (version !== sessionVersion) return accessToken !== null;
+      ensureCurrentSession(generation);
       if (response.status === 400 || response.status === 401 || response.status === 403) return false;
       const tokens = await parseResponse<AuthTokens>(response);
-      if (version !== sessionVersion) return accessToken !== null;
-      await saveSession(tokens);
+      ensureCurrentSession(generation);
+      await storeTokens(tokens);
       return true;
     } finally {
-      refreshInFlight = null;
+      if (generation === sessionGeneration) refreshInFlight = null;
     }
   })();
   return refreshInFlight;
@@ -229,12 +247,16 @@ type RequestOptions = {
 };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const generation = sessionGeneration;
   if (!options.anonymous && options.retryAfterRefresh !== false && refreshToken && expiryIsNear()) {
-    if (!await refreshTokens()) {
+    const refreshed = await refreshTokens();
+    ensureCurrentSession(generation);
+    if (!refreshed) {
       await clearSession();
       throw new ApiError(401, { detail: 'برای ادامه دوباره وارد شوید.' });
     }
   }
+  const tokenVersion = sessionVersion;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (!options.anonymous && accessToken) headers.Authorization = `Bearer ${accessToken}`;
   let body: BodyInit | undefined;
@@ -248,14 +270,17 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers,
     body,
   }, options.timeoutMs);
+  if (!options.anonymous) ensureCurrentSession(generation);
   if (response.status === 401 && options.retryAfterRefresh !== false && !options.anonymous && path !== '/refresh') {
-    if (await refreshTokens()) return request<T>(path, { ...options, retryAfterRefresh: false });
+    const refreshed = tokenVersion !== sessionVersion || await refreshTokens();
+    ensureCurrentSession(generation);
+    if (refreshed) return request<T>(path, { ...options, retryAfterRefresh: false });
     await clearSession();
   }
   return parseResponse<T>(response);
 }
 
-function normalizeProfile(profile: UserProfile): UserProfile {
+function normalizeProfile<T extends PublicProfile>(profile: T): T {
   return { ...profile, avatarUrl: profile.avatarUrl ? resolveMediaUrl(profile.avatarUrl, API_BASE_URL) : null };
 }
 
@@ -306,6 +331,7 @@ async function appendFile(form: FormData, field: string, file: { uri: string; na
 }
 
 export const api = {
+  sessionGeneration: () => sessionGeneration,
   health: () => request<{ status?: string }>('/health', { anonymous: true }),
 
   register: (body: RegisterBody) => request<{ userId: string; username: string; verificationStatus: string }>('/register', { method: 'POST', body, anonymous: true }),
@@ -314,18 +340,22 @@ export const api = {
   login: (body: { email?: string | null; phoneNumber?: string | null; password: string }) => request<AuthTokens>('/login', { method: 'POST', body, anonymous: true }),
   refresh: async () => {
     if (!refreshToken) throw new ApiError(401, { detail: 'ورود شما منقضی شده است.' });
+    const generation = sessionGeneration;
     const ok = await refreshTokens();
+    ensureCurrentSession(generation);
     if (!ok) {
       await clearSession();
       throw new ApiError(401, { detail: 'برای ادامه دوباره وارد شوید.' });
     }
   },
   logout: async () => {
+    const generation = sessionGeneration;
     try {
       // Refresh first so logout revokes the current (possibly rotated) token.
       if (refreshToken && expiryIsNear() && !await refreshTokens()) return;
+      ensureCurrentSession(generation);
       if (refreshToken) await request<void>('/logout', { method: 'POST', body: { refreshToken }, retryAfterRefresh: false });
-    } finally { await clearSession(); }
+    } finally { if (generation === sessionGeneration) await clearSession(); }
   },
   me: () => request<UserProfile>('/users/me').then(normalizeProfile),
   updateMe: (body: { username: string; displayName: string; avatarUrl?: string | null; bio?: string | null }) => request<UserProfile>('/users/me', { method: 'PATCH', body }).then(normalizeProfile),
@@ -334,7 +364,7 @@ export const api = {
   listeningStats: () => request<UserListeningStats>('/users/me/stats'),
   badges: () => request<UserBadge[]>('/users/me/badges'),
   weeklyGoal: () => request<WeeklyListeningGoal>('/users/me/weekly-goal'),
-  publicProfile: (username: string) => request<{ username: string; displayName: string; avatarUrl: string | null; bio: string | null }>(`/users/${encodeURIComponent(username)}`),
+  publicProfile: (username: string) => request<PublicProfile>(`/users/${encodeURIComponent(username)}`).then(normalizeProfile),
 
   listPages: (query?: string, sort?: string, publicationYear?: number, limit = 20, offset = 0) =>
     request<PageCard[]>(`/pages${toQuery({ query, sort, publicationYear, limit, offset })}`).then((pages) => pages.map(normalizePageCard)),
@@ -344,20 +374,20 @@ export const api = {
   getPage: (pageId: string) => request<PageDetail>(`/pages/${pageId}`).then(normalizePageDetail),
   followPage: (pageId: string) => request<void>(`/pages/${pageId}/follow`, { method: 'POST' }),
   unfollowPage: (pageId: string) => request<void>(`/pages/${pageId}/follow`, { method: 'DELETE' }),
-  createPage: (body: { title: string; description?: string | null; coverImageUrl?: string | null }) => request<unknown>('/pages', { method: 'POST', body }),
-  updatePage: (pageId: string, body: { title: string; description?: string | null; coverImageUrl?: string | null }) => request<unknown>(`/pages/${pageId}`, { method: 'PUT', body }),
-  publishPage: (pageId: string) => request<unknown>(`/pages/${pageId}/publish`, { method: 'POST' }),
-  archivePage: (pageId: string) => request<unknown>(`/pages/${pageId}/archive`, { method: 'POST' }),
+  createPage: (body: PageMetadata) => request<CreatorPage>('/pages', { method: 'POST', body }),
+  updatePage: (pageId: string, body: PageMetadata) => request<CreatorPage>(`/pages/${pageId}`, { method: 'PUT', body }),
+  publishPage: (pageId: string) => request<CreatorPage>(`/pages/${pageId}/publish`, { method: 'POST' }),
+  archivePage: (pageId: string) => request<CreatorPage>(`/pages/${pageId}/archive`, { method: 'POST' }),
   reorderPageVoices: (pageId: string, voiceIds: string[]) => request<unknown>(`/pages/${pageId}/voices/order`, { method: 'PUT', body: { voiceIds } }),
   addVoiceToPage: (pageId: string, voiceId: string) => request<unknown>(`/pages/${pageId}/voices/${voiceId}`, { method: 'POST' }),
   uploadVoice: async (pageId: string, title: string, file: { uri: string; name: string; type: string }) => {
     const form = new FormData();
     form.append('title', title);
     await appendFile(form, 'file', file);
-    return request<unknown>(`/pages/${pageId}/voices`, { method: 'POST', formData: form, timeoutMs: 120_000 });
+    return request<UploadedVoice>(`/pages/${pageId}/voices`, { method: 'POST', formData: form, timeoutMs: 120_000 });
   },
   updateVoiceTitle: (voiceId: string, title: string) => request<unknown>(`/voices/${voiceId}`, { method: 'PUT', body: { title } }),
-  registerWaveform: (body: { targetType: 'Page' | 'Voice'; targetId: string }) => request<unknown>('/waveforms', { method: 'POST', body }),
+  registerWaveform: (body: { targetType: 'Page' | 'Voice'; targetId: string }) => request<RegisteredWaveform>('/waveforms', { method: 'POST', body }),
   revokeWaveform: (waveformId: string) => request<unknown>(`/waveforms/${waveformId}/revoke`, { method: 'POST' }),
 
   scan: async (scanId: string, file: { uri: string; name: string; type: string }) => {
@@ -373,6 +403,14 @@ export const api = {
     const { product } = await request<{ product: { pageId: string; title: string; available: boolean } | null }>(`/store/products/${pageId}`);
     if (!product) throw new ApiError(404, { detail: 'محصولی برای این صفحه پیدا نشد.' });
     return product;
+  },
+  async isFavorite(pageId: string) {
+    // فقط شناسه‌ها لازم‌اند. حتی برای پسندهای قدیمی نیازی به واکشی تک‌تک صفحه‌ها نیست.
+    for (let offset = 0; ; offset += 50) {
+      const { items } = await request<{ items: { pageId: string }[] }>('/favorites' + toQuery({ limit: 50, offset }));
+      if (items.some(item => item.pageId === pageId)) return true;
+      if (items.length < 50) return false;
+    }
   },
   listFollowing: (query?: string, limit = 20, offset = 0) => loadSavedPages(`/library/following${toQuery({ limit, offset })}`, query),
   listFavorites: (query?: string, limit = 20, offset = 0) => loadSavedPages(`/favorites${toQuery({ limit, offset })}`, query),
@@ -400,6 +438,14 @@ export function messageFor(error: unknown): string {
     const fieldMessages = error.problem.errors ? Object.values(error.problem.errors).flat().join(' · ') : '';
     const detail = fieldMessages || error.message;
     if (/[آ-ی]/.test(detail)) return detail;
+    switch (error.problem.detail) {
+      case 'User was not found.': return 'کاربری با این نام پیدا نشد.';
+      case 'No waveform matched.': return 'موج صوتی شناسایی نشد. از کارت در نور کافی و از روبه‌رو عکس بگیرید.';
+      case 'The page is locked.': return 'برای شنیدن این صفحه، موج روی کارت صوتی را اسکن کنید.';
+      case 'The page has no voice.': return 'هنوز قسمتی برای این کارت منتشر نشده است.';
+      case 'Archived pages are hidden from new scans.': return 'صفحهٔ این کارت بایگانی شده است و دیگر با اسکن باز نمی‌شود.';
+      case 'The playlist link is not valid.': return 'نشانی پخش معتبر نیست. قسمت را دوباره باز کنید.';
+    }
     switch (error.status) {
       case 401: return 'نشست شما پایان یافته است. دوباره وارد شوید.';
       case 403: return 'به این بخش دسترسی ندارید.';

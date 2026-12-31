@@ -1,52 +1,55 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Modal, Pressable, ScrollView, Text, View, StyleSheet, type ImageSourcePropType } from 'react-native';
-import { api, messageFor } from '../api/client';
-import type { PlaylistSummary, UserProfile } from '../api/types';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
+import { api, makeClientId, messageFor } from '../api/client';
+import type { PageDetail, PageVoice, PlaylistSummary, UserProfile } from '../api/types';
 import { DemoPageScreen } from '../demo/DemoPages';
 import { findDemoPage, type DemoEpisode, type DemoPage } from '../demo/catalog';
-import { HomeScreen } from './HomeScreen';
+import { HomeScreen, type Sort, type RecentPage } from './HomeScreen';
 import { SearchScreen } from './SearchScreen';
 import { PageDetailScreen } from './PageDetailScreen';
 import { LibraryScreen } from './LibraryScreen';
 import { ProfileScreen } from './ProfileScreen';
-import { PlayerScreen } from './PlayerScreen';
+import { PlayerScreen, type RoutePlayer } from './PlayerScreen';
 import { ScanScreen } from './ScanScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { PlaylistScreen } from './PlaylistScreen';
 import { StoreScreen } from './StoreScreen';
 import { CreatorScreen } from './CreatorScreen';
-import { EditorialDetailScreen } from './EditorialDetailScreen';
-import { CategoryScreen } from './CategoryScreen';
-import { FeedSectionScreen } from './FeedSectionScreen';
-import { CollectionScreen } from './CollectionScreen';
-import { NotificationsScreen } from './NotificationsScreen';
-import { FiltersScreen } from './FiltersScreen';
-import { BottomDock } from '../components/BottomDock';
+import { BottomDock, type DockTab } from '../components/BottomDock';
 import { ActionButton, InlineMessage } from '../components/ui';
 import { theme } from '../theme';
-import { persianNumber, type EditorialItem, type HomeCategory } from '../content/editorial';
-import type { HomeFeedSection } from '../api/types';
+import { persianNumber } from '../content/format';
 
-type TabKey = 'home' | 'search' | 'library' | 'profile';
+
 type Route =
   | { kind: 'tab' }
   | { kind: 'page'; pageId: string }
   | { kind: 'demo-page'; pageId: string }
-  | { kind: 'player'; voiceId: string; title: string; audioUrl: string; duration: number | null; resumeAt: number; pageId?: string; notice?: string; storePath?: string; demoAudioSource?: number; artwork?: ImageSourcePropType; pageTitle?: string }
-  | { kind: 'scan' }
   | { kind: 'settings' }
   | { kind: 'playlist'; playlistId: string }
   | { kind: 'store'; pageId: string }
-  | { kind: 'creator' }
-  | { kind: 'editorial'; item: EditorialItem }
-  | { kind: 'category'; category: HomeCategory; live?: boolean }
-  | { kind: 'feed'; sectionKey: HomeFeedSection['key']; title: string }
-  | { kind: 'collection' }
-  | { kind: 'notifications' }
-  | { kind: 'filters' };
+  | { kind: 'creator' };
 
-export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
-  const [tab, setTab] = useState<TabKey>('home');
+export function MainApp() {
+  const [tab, setTab] = useState<DockTab>('home');
+  const [progress, setProgress] = useState<Record<string, Pick<PageVoice, 'positionSeconds' | 'isCompleted'>>>({});
+  const voiceTitles = useRef<Record<string, string>>({});
+  const collectTitles = useCallback((page: PageDetail) => {
+    for (const voice of page.voices) voiceTitles.current[voice.id] = voice.title;
+  }, []);
+  const noteProgress = useCallback((id: string, positionSeconds: number, isCompleted: boolean) => {
+    setProgress(current => ({ ...current, [id]: { positionSeconds, isCompleted } }));
+  }, []);
+  const [attempt, setAttempt] = useState(0);
+  const [track, setTrack] = useState<RoutePlayer | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [recent, setRecent] = useState<RecentPage[]>([]);
+  const [sort, setSort] = useState<Sort>('newest');
+  const [notice, setNotice] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [librarySection, setLibrarySection] = useState<'following' | 'favorites' | 'playlists' | 'downloads'>('following');
+  const playbackRequest = useRef(0);
+  const scanOrigin = useRef<DockTab>('home');
   const [route, setRoute] = useState<Route>({ kind: 'tab' });
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,37 +59,61 @@ export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
   const [playlistError, setPlaylistError] = useState('');
   const pickerGeneration = useRef(0);
 
-  useEffect(() => { api.me().then(setProfile).catch(() => undefined); }, []);
+  function reloadProfile() {
+    setProfileError('');
+    api.me().then(setProfile).catch(e => setProfileError(messageFor(e)));
+  }
+  useEffect(() => { reloadProfile(); return () => { playbackRequest.current++; }; }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   useEffect(() => () => { pickerGeneration.current++; }, []);
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (route.kind !== 'tab') { setRoute({ kind: 'tab' }); return true; }
-      if (tab !== 'home') { setTab('home'); return true; }
+      if (expanded) { setExpanded(false); return true; }
+      if (route.kind !== 'tab') { back(); return true; }
+      if (tab !== 'home') { tabTo(tab === 'scan' ? scanOrigin.current : 'home'); return true; }
       return false;
     });
     return () => subscription.remove();
-  }, [route.kind, tab]);
+  }, [route.kind, tab, expanded]);
 
   function openPage(pageId: string) { setRoute({ kind: 'page', pageId }); }
   function openDemoPage(pageId: string) { setRoute({ kind: 'demo-page', pageId }); }
-  function openEditorial(item: EditorialItem) { setRoute({ kind: 'editorial', item }); }
-  function openCategory(category: HomeCategory, live?: boolean) { setRoute({ kind: 'category', category, live }); }
-  function openFeed(sectionKey: HomeFeedSection['key'], title: string) { setRoute({ kind: 'feed', sectionKey, title }); }
-  function openCollection() { setRoute({ kind: 'collection' }); }
-  function openNotifications() { setRoute({ kind: 'notifications' }); }
-  function openFilters() { setRoute({ kind: 'filters' }); }
   function playDemo(page: DemoPage, episode: DemoEpisode) {
-    setRoute({ kind: 'player', voiceId: episode.id, title: episode.title, audioUrl: `demo:${episode.id}`, duration: episode.duration, resumeAt: 0, pageId: page.id, demoAudioSource: episode.audioSource, artwork: page.cover, pageTitle: page.title });
+    playbackRequest.current++; setBusy(false); setExpanded(true);
+    setTrack({ kind: 'player', playSessionId: makeClientId(), voiceId: episode.id, title: episode.title, audioUrl: `demo:${episode.id}`, duration: episode.duration, resumeAt: 0, pageId: page.id, demoAudioSource: episode.audioSource, artwork: page.cover, pageTitle: page.title });
   }
-  async function playVoice(voiceId: string, title: string, pageId?: string, direct?: { audioUrl: string; duration: number | null; resumeAt?: number }, resumeAt = 0) {
+  async function playVoice(voiceId: string, title: string, pageId?: string, direct?: { audioUrl: string; duration: number | null; resumeAt?: number }, resumeAt = 0, pageTitle?: string, cover?: string | null) {
+    if (busy) return;
+    const request = ++playbackRequest.current;
+    setNotice('');
     setBusy(true);
     try {
       const playback = direct ?? await api.startPlayback(voiceId);
+      if (request !== playbackRequest.current) return;
       const notice = 'notice' in playback ? playback.notice : undefined;
       const storePath = 'storePath' in playback ? playback.storePath : undefined;
-      setRoute({ kind: 'player', voiceId, title, audioUrl: playback.audioUrl, duration: playback.duration, resumeAt: direct?.resumeAt ?? resumeAt, pageId, notice, storePath });
-    } catch (error) { Alert.alert('خطا در شروع پخش', messageFor(error)); }
-    finally { setBusy(false); }
+      voiceTitles.current[voiceId] = title;
+      setExpanded(true);
+      setTrack({ kind: 'player', playSessionId: makeClientId(), voiceId, title, pageTitle, artwork: cover ? { uri: cover } : undefined, audioUrl: playback.audioUrl, duration: playback.duration, resumeAt: direct?.resumeAt ?? resumeAt, pageId, notice, storePath });
+    } catch (error) { if (request === playbackRequest.current) setNotice(messageFor(error)); }
+    finally { if (request === playbackRequest.current) setBusy(false); }
+  }
+
+  async function retryPlayback(position: number) {
+    if (!track || busy) return;
+    const request = ++playbackRequest.current;
+    setBusy(true); setNotice('');
+    try {
+      const renewed = track.demoAudioSource === undefined ? await api.startPlayback(track.voiceId) : {};
+      if (request !== playbackRequest.current) return;
+      setTrack({ ...track, ...renewed, resumeAt: position });
+      setAttempt(n => n + 1);
+    } catch (error) { if (request === playbackRequest.current) setNotice(messageFor(error)); }
+    finally { if (request === playbackRequest.current) setBusy(false); }
   }
 
   async function addVoiceToPlaylist(voiceId: string) {
@@ -124,10 +151,11 @@ export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
     try {
       if (playlistId) {
         const current = await api.getPlaylist(playlistId);
+        if (generation !== pickerGeneration.current) return;
         await api.replacePlaylistVoices(playlistId, [...new Set([...current.voices, voiceId])]);
       } else { await api.createPlaylist('فهرست شنیدنی من', [voiceId]); }
       if (generation === pickerGeneration.current) {
-        closePlaylistPicker(); Alert.alert('انجام شد', 'قسمت به فهرست اضافه شد.');
+        closePlaylistPicker(); setNotice('قسمت به فهرست اضافه شد.');
       }
     } catch (error) { if (generation === pickerGeneration.current) setPlaylistError(messageFor(error)); }
     finally { if (generation === pickerGeneration.current) setPlaylistBusy(false); }
@@ -136,36 +164,48 @@ export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
   async function requestDownload(voiceId: string) {
     try {
       const item = await api.requestDownload(voiceId);
-      Alert.alert('درخواست ثبت شد', `وضعیت: ${item.status === 'Completed' ? 'تکمیل‌شده' : 'در انتظار'}. فایل آفلاین هنوز در دسترس نیست.`);
-    } catch (error) { Alert.alert('خطا', messageFor(error)); }
+      setNotice(item.status === 'Completed' ? 'درخواست دریافت تکمیل شده است.' : 'درخواست دریافت در کتابخانه ثبت شد.');
+    } catch (error) { setNotice(messageFor(error)); }
   }
 
-  function tabTo(next: TabKey) { setTab(next); setRoute({ kind: 'tab' }); }
+  function tabTo(next: DockTab) {
+    if (next === 'scan' && tab !== 'scan') scanOrigin.current = tab;
+    playbackRequest.current++;
+    setNotice(''); setBusy(false); setExpanded(false); setTab(next); setRoute({ kind: 'tab' });
+  }
+  function search(query = '', order: Sort = 'newest') {
+    setSearchQuery(query); setSort(order); tabTo('search');
+  }
+  function remember(item: RoutePlayer) {
+    const { pageId, pageTitle, artwork, demoAudioSource } = item;
+    if (pageId && pageTitle) setRecent(list => [{ id: pageId, title: pageTitle, local: demoAudioSource !== undefined, cover: artwork }, ...list.filter(p => p.id !== pageId)].slice(0, 10));
+  }
   const demoPage = route.kind === 'demo-page' ? findDemoPage(route.pageId) : undefined;
-
+  function back() { playbackRequest.current++; setBusy(false); setRoute({ kind: 'tab' }); setNotice(''); }
+  const isScan = tab === 'scan' && route.kind === 'tab';
   return <View style={styles.root}>
-    <View style={styles.content}>
-      {route.kind === 'tab' && tab === 'home' && <HomeScreen onOpenPage={openPage} onOpenDemoPage={openDemoPage} onPlayDemo={playDemo} onSearch={(query = '') => { setSearchQuery(query); tabTo('search'); }} onLibrary={() => tabTo('library')} onOpenEditorial={openEditorial} onOpenCategory={openCategory} onOpenFeed={openFeed} onOpenCollection={openCollection} onOpenNotifications={openNotifications} onOpenFilters={openFilters} />}
-      {route.kind === 'tab' && tab === 'search' && <SearchScreen key={searchQuery} initialQuery={searchQuery} onOpenPage={openPage} onOpenDemoPage={openDemoPage} />}
-      {route.kind === 'tab' && tab === 'library' && <LibraryScreen onOpenPage={openPage} onOpenPlaylist={(playlistId) => setRoute({ kind: 'playlist', playlistId })} onPlay={playVoice} />}
-      {route.kind === 'tab' && tab === 'profile' && <ProfileScreen profile={profile} onUpdated={setProfile} onSettings={() => setRoute({ kind: 'settings' })} onCreator={() => setRoute({ kind: 'creator' })} />}
-      {route.kind === 'page' && <PageDetailScreen pageId={route.pageId} onBack={() => setRoute({ kind: 'tab' })} onPlay={(voice) => playVoice(voice.id, voice.title, route.pageId, undefined, voice.positionSeconds)} onAddToPlaylist={addVoiceToPlaylist} onRequestDownload={requestDownload} onProfileUpdate={() => api.me().then(setProfile).catch(() => undefined)} />}
-      {route.kind === 'demo-page' && demoPage && <DemoPageScreen page={demoPage} onBack={() => setRoute({ kind: 'tab' })} onPlay={(episode) => playDemo(demoPage, episode)} />}
-      {route.kind === 'editorial' && <EditorialDetailScreen item={route.item} onBack={() => setRoute({ kind: 'tab' })} onOpenDemoPage={openDemoPage} onSearch={() => tabTo('search')} />}
-      {route.kind === 'category' && <CategoryScreen category={route.category} live={route.live} onBack={() => setRoute({ kind: 'tab' })} onOpenPage={openPage} onOpenEditorial={openEditorial} onSearch={() => tabTo('search')} />}
-      {route.kind === 'feed' && <FeedSectionScreen sectionKey={route.sectionKey} title={route.title} onBack={() => setRoute({ kind: 'tab' })} onOpenPage={openPage} />}
-      {route.kind === 'collection' && <CollectionScreen onBack={() => setRoute({ kind: 'tab' })} onOpenEditorial={openEditorial} onSearch={() => tabTo('search')} />}
-      {route.kind === 'notifications' && <NotificationsScreen onBack={() => setRoute({ kind: 'tab' })} onLibrary={() => tabTo('library')} />}
-      {route.kind === 'filters' && <FiltersScreen onBack={() => setRoute({ kind: 'tab' })} onOpenCategory={openCategory} />}
-      {route.kind === 'player' && <PlayerScreen key={`${route.voiceId}-${route.audioUrl}`} route={route} onBack={() => setRoute(route.pageId ? { kind: route.demoAudioSource !== undefined ? 'demo-page' : 'page', pageId: route.pageId } : { kind: 'tab' })} onStore={() => route.pageId && setRoute({ kind: 'store', pageId: route.pageId })} onDownload={() => requestDownload(route.voiceId)} />}
-      {route.kind === 'scan' && <ScanScreen onBack={() => setRoute({ kind: 'tab' })} onOpenPage={openPage} onPlay={(result) => playVoice(result.voice.id, result.voice.title, result.page.id, { audioUrl: result.voice.audioUrl, duration: result.voice.duration, resumeAt: result.resumePositionSeconds })} />}
-      {route.kind === 'settings' && <SettingsScreen onBack={() => setRoute({ kind: 'tab' })} onSignOut={onSignedOut} />}
-      {route.kind === 'playlist' && <PlaylistScreen playlistId={route.playlistId} onBack={() => setRoute({ kind: 'tab' })} onPlay={playVoice} />}
-      {route.kind === 'store' && <StoreScreen pageId={route.pageId} onBack={() => setRoute({ kind: 'tab' })} />}
-      {route.kind === 'creator' && <CreatorScreen onBack={() => setRoute({ kind: 'tab' })} />}
+    <View style={[styles.content, expanded && styles.hidden]}>
+      {route.kind === 'tab' && tab === 'home' && <HomeScreen onOpenPage={openPage} onOpenDemoPage={openDemoPage} recent={recent} onSearch={search} onLibrary={() => tabTo('library')} onScan={() => tabTo('scan')} />}
+      {tab === 'search' && <View style={route.kind === 'tab' ? styles.content : styles.hidden}>
+        <SearchScreen initialSort={sort} initialQuery={searchQuery} onScan={() => tabTo('scan')} onOpenPage={openPage} onOpenDemoPage={openDemoPage} />
+      </View>}
+      {route.kind === 'tab' && tab === 'library' && <LibraryScreen initialSection={librarySection} onSection={setLibrarySection} onSearch={() => search()} onOpenPage={openPage} onOpenPlaylist={(playlistId) => setRoute({ kind: 'playlist', playlistId })} onPlay={playVoice} />}
+      {route.kind === 'tab' && tab === 'profile' && (profileError ? <><InlineMessage message={profileError} error /><ActionButton label="تلاش دوباره" onPress={reloadProfile} /></> : <ProfileScreen profile={profile} onUpdated={setProfile} onSettings={() => setRoute({ kind: 'settings' })} onCreator={() => setRoute({ kind: 'creator' })} />)}
+      {route.kind === 'page' && <PageDetailScreen pageId={route.pageId} progress={progress} onScan={() => tabTo('scan')} onPageLoaded={collectTitles} onBack={back} onPlay={(voice, page) => playVoice(voice.id, voice.title, route.pageId, undefined, voice.isCompleted ? 0 : voice.positionSeconds, page.title, page.coverUrl)} onAddToPlaylist={addVoiceToPlaylist} onRequestDownload={requestDownload} onProfileUpdate={reloadProfile} />}
+      {route.kind === 'demo-page' && demoPage && <DemoPageScreen page={demoPage} onBack={back} onPlay={(episode) => playDemo(demoPage, episode)} />}
+      {tab === 'scan' && <ScanScreen active={isScan && !expanded} onBack={() => tabTo(scanOrigin.current)} onOpenPage={openPage} onPlay={(result) => playVoice(result.voice.id, result.voice.title, result.page.id, { audioUrl: result.voice.audioUrl, duration: result.voice.duration, resumeAt: result.resumePositionSeconds }, 0, result.page.title)} />}
+      {route.kind === 'settings' && <SettingsScreen onBack={back} />}
+      {route.kind === 'playlist' && <PlaylistScreen playlistId={route.playlistId} titles={voiceTitles.current} onBack={back} onPlay={playVoice} />}
+      {route.kind === 'store' && <StoreScreen pageId={route.pageId} onBack={back} />}
+      {route.kind === 'creator' && <CreatorScreen onBack={back} />}
     </View>
-    {busy ? <View style={styles.busyBar}><ActivityIndicator color={theme.colors.coral} /><Text style={styles.busyText}>در حال دریافت لینک پخش…</Text></View> : null}
-    <BottomDock active={route.kind === 'tab' ? tab : undefined} onSelect={(next) => { if (next === 'search') setSearchQuery(''); tabTo(next); }} onScan={() => setRoute({ kind: 'scan' })} />
+    {track && <PlayerScreen key={track.playSessionId + ':' + attempt} onRetry={retryPlayback} route={track} minimized={!expanded} onStarted={remember} onProgress={noteProgress}
+      onExpand={() => setExpanded(true)} onClose={() => { playbackRequest.current++; setBusy(false); setTrack(null); setExpanded(false); }}
+      onBack={() => setExpanded(false)} onStore={() => { if (track.pageId) { setExpanded(false); setRoute({ kind: 'store', pageId: track.pageId }); } }}
+      onDownload={() => requestDownload(track.voiceId)} onQueue={() => addVoiceToPlaylist(track.voiceId)} />}
+    {notice ? <Pressable accessibilityRole="button" accessibilityLabel="بستن پیام" onPress={() => setNotice('')} style={styles.notice}><Text accessibilityLiveRegion="polite" style={styles.noticeText}>{notice}</Text></Pressable> : null}
+    {busy ? <View style={styles.busyBar}><ActivityIndicator color={theme.colors.accent} /><Text style={styles.busyText}>در حال دریافت لینک پخش…</Text></View> : null}
+    <BottomDock active={tab} onSelect={tabTo} />
     <Modal visible={playlistPicker !== null} transparent animationType="slide" onRequestClose={closePlaylistPicker}>
       <View style={styles.pickerBackdrop}>
         <View accessibilityViewIsModal style={styles.pickerPanel}>
@@ -177,7 +217,7 @@ export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
             </Pressable>)}
             {!playlistBusy && !playlistError && playlistPicker?.lists.length === 0 ? <Text style={styles.pickerEmpty}>هنوز فهرستی نساخته‌اید.</Text> : null}
           </ScrollView>
-          {playlistBusy ? <ActivityIndicator color={theme.colors.coral} /> : null}
+          {playlistBusy ? <ActivityIndicator color={theme.colors.accent} /> : null}
           {playlistError ? <><InlineMessage message={playlistError} error /><ActionButton label="تلاش دوباره" variant="secondary" disabled={playlistBusy} onPress={() => { if (playlistPicker) void addVoiceToPlaylist(playlistPicker.voiceId); }} /></> : null}
           {playlistPicker?.hasMore ? <ActionButton label="نمایش فهرست‌های بیشتر" variant="secondary" disabled={playlistBusy} onPress={() => void morePlaylists()} /> : null}
           <ActionButton label="ساخت فهرست جدید و افزودن قسمت" disabled={playlistBusy} onPress={() => void choosePlaylist()} />
@@ -189,16 +229,19 @@ export function MainApp({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
+  root: { flex: 1, backgroundColor: 'transparent' },
   content: { flex: 1 },
+  hidden: { display: 'none' },
+  notice: { padding: 12, marginHorizontal: 16, backgroundColor: theme.colors.accentTint, borderRadius: 18 },
+  noticeText: { color: theme.colors.ink, fontFamily: theme.fontRegular, textAlign: 'center', lineHeight: 24 },
   busyBar: { position: 'absolute', top: 55, alignSelf: 'center', flexDirection: 'row-reverse', gap: 8, backgroundColor: theme.colors.surface, padding: 10, borderRadius: 14, elevation: 4 },
   busyText: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22 },
   pickerBackdrop: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: theme.colors.overlayBackdrop },
   pickerPanel: { maxHeight: '85%', borderRadius: 24, padding: 20, gap: 12, backgroundColor: theme.colors.surface },
-  pickerTitle: { fontFamily: theme.fontBold, fontSize: 18, lineHeight: 31, color: theme.colors.tealDeep, textAlign: 'right' },
+  pickerTitle: { fontFamily: theme.fontBold, fontSize: 18, lineHeight: 31, color: theme.colors.heading, textAlign: 'right' },
   pickerList: { flexShrink: 1 },
   pickerListContent: { gap: 8 },
-  pickerRow: { minHeight: 56, justifyContent: 'center', gap: 4, padding: 12, backgroundColor: theme.colors.tealTint, borderRadius: 12, alignItems: 'flex-end' },
+  pickerRow: { minHeight: 56, justifyContent: 'center', gap: 4, padding: 12, backgroundColor: theme.colors.panel, borderRadius: 12, alignItems: 'flex-end' },
   pickerName: { fontFamily: theme.fontBold, color: theme.colors.ink, textAlign: 'right' },
   pickerEmpty: { textAlign: 'right', color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 24, paddingVertical: 12 },
 });

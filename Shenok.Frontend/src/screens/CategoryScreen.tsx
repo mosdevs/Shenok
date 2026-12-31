@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { editorialItems, type EditorialItem, type HomeCategory } from '../content/editorial';
 import { ScreenHeader } from '../components/ui';
 import { CatalogCategoryPages } from '../components/home/CatalogCategoryPages';
@@ -38,8 +38,8 @@ export function CategoryScreen({ onBack, category, live, onOpenPage, onOpenEdito
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
+  pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
   description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 27, color: theme.colors.muted, textAlign: 'right', marginVertical: 12 },
-  primary: { flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 9, borderRadius: theme.radius.pill, minHeight: 50, backgroundColor: theme.colors.coral, paddingHorizontal: 14, marginTop: 6 },
+  primary: { flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 9, borderRadius: theme.radius.pill, minHeight: 50, backgroundColor: theme.colors.accent, paddingHorizontal: 14, marginTop: 6 },
   primaryText: { fontFamily: theme.fontBold, fontSize: 12, color: '#FFFFFF' },
 });

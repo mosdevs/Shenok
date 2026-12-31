@@ -8,42 +8,7 @@ export const theme = {
   direction: astryxDesign.direction,
   fonts: astryxDesign.fonts,
 
-  colors: {
-    // Surface
-    background: astryxDesign.colors.background,
-    surface: astryxDesign.colors.surface,
-    surfaceSoft: astryxDesign.colors.surfaceSoft,
-    surfaceRaised: astryxDesign.colors.surfaceRaised,
-
-    // Ink
-    ink: astryxDesign.colors.ink,
-    inkSoft: astryxDesign.colors.inkSoft,
-    muted: astryxDesign.colors.muted,
-
-    // Lines
-    line: astryxDesign.colors.line,
-
-    // Brand
-    coral: astryxDesign.colors.coral,
-    coralDeep: astryxDesign.colors.coralDeep,
-    coralTint: astryxDesign.colors.coralTint,
-    teal: astryxDesign.colors.teal,
-    tealDeep: astryxDesign.colors.tealDeep,
-    tealTint: astryxDesign.colors.tealTint,
-
-    // Semantic
-    error: astryxDesign.colors.error,
-    errorTint: astryxDesign.colors.errorTint,
-    white: astryxDesign.colors.white,
-
-    // Overlays
-    overlayBackdrop: astryxDesign.colors.overlayBackdrop,
-    overlayScrim: astryxDesign.colors.overlayScrim,
-
-    // Contrast
-    onPrimary: astryxDesign.colors.onPrimary,
-    onTeal: astryxDesign.colors.onTeal,
-  },
+  colors: astryxDesign.colors,
 
   radius: astryxDesign.radius,
   spacing: astryxDesign.spacing,

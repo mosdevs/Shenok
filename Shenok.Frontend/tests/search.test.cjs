@@ -2,14 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadTS, createHooks, findAll, native } = require('./helpers/render-harness.cjs');
 
-function fixture(listPages) {
+function fixture(listPages, publicProfile) {
   const hooks = createHooks();
   const timers = new Map();
   let timerId = 0;
   const { SearchScreen } = loadTS('src/screens/SearchScreen.tsx', {
     react: hooks.React, 'react-native': native,
-    '../api/client': { api: { listPages }, messageFor: (error) => error.message },
+    '../api/client': { api: { listPages, publicProfile }, messageFor: (error) => error.message },
     '../components/ui': Object.fromEntries(['Badge', 'EmptyNotice', 'Field', 'InlineMessage', 'SectionTitle'].map((name) => [name, name])),
+    '../components/home/BrowseTopics': { BrowseTopics: 'BrowseTopics' },
     '../components/home/ListRows': { PageCardRow: 'PageCardRow' },
     '../demo/catalog': { searchTestPages: () => [] },
     '../demo/DemoPages': { DemoSearchResults: 'DemoSearchResults' },
@@ -35,7 +36,8 @@ test('پاسخ دیررس جست‌وجوی قبلی نتیجهٔ جدید را 
   requests[0].resolve([{ id: 'old', title: 'پاسخ قدیمی' }]);
   await tick();
   assert.deepEqual(findAll(app.render(), (node) => node.type === 'PageCardRow').map((node) => node.props.page.id), ['new']);
-  assert.equal(field(app.render(), 'مرتب‌سازی').props.value, 'جدیدترین‌ها');
+  findAll(app.render(), n => n.props.label === 'فیلتر جستجو')[0].props.onPress();
+  assert.equal(findAll(app.render(), n => n.props.accessibilityLabel === 'جدیدترین‌ها')[0].props.accessibilityState.selected, true);
   app.hooks.cleanup();
 });
 
@@ -43,6 +45,7 @@ test('سال با رقم فارسی به عدد معتبر تبدیل و سال 
   const requests = [];
   const app = fixture(async (...args) => { requests.push(args); return []; });
   app.render(); app.hooks.flushEffects(); app.run(); await tick();
+  findAll(app.render(), n => n.props.label === 'فیلتر جستجو')[0].props.onPress();
   field(app.render(), 'سال انتشار (میلادی)').props.onChangeText('۲۰۲۶');
   app.render(); app.hooks.flushEffects(); app.run(); await tick();
   assert.equal(requests.at(-1)[2], 2026);
@@ -51,5 +54,20 @@ test('سال با رقم فارسی به عدد معتبر تبدیل و سال 
   app.render(); app.hooks.flushEffects(); app.run(); await tick();
   assert.equal(requests.length, count);
   assert.ok(findAll(app.render(), (node) => node.props?.error && node.props?.message?.includes('۱۹۰۰')).length);
+  app.hooks.cleanup();
+});
+
+test('جستجوی کاربر با @ فقط پس از کامل شدن نام، سراغ پروفایل عمومی می‌رود', async () => {
+  const queries = [];
+  const app = fixture(async () => { queries.push('pages'); return []; }, async name => {
+    queries.push(name); return { username: name, displayName: 'شنونده', bio: 'آزمون' };
+  });
+  app.render(); app.hooks.flushEffects();
+  for (const text of ['@', '@s', '@se', '@sea_3']) {
+    field(app.render(), 'جست‌وجو').props.onChangeText(text);
+    app.render(); app.hooks.flushEffects(); app.run(); await tick();
+  }
+  assert.deepEqual(queries, ['sea_3']);
+  assert.equal(findAll(app.render(), n => n.props.children === 'شنونده').length, 1);
   app.hooks.cleanup();
 });

@@ -47,6 +47,10 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
     setError('');
     setBusy(true);
     try {
+      if (!/^[a-z0-9_]{3,30}$/i.test(username.trim())) throw new Error('نام کاربری را با ۳ تا ۳۰ حرف انگلیسی، عدد یا زیرخط وارد کنید.');
+      if (!displayName.trim()) throw new Error('نام نمایشی را وارد کنید.');
+      if (!email.trim() && !phone.trim()) throw new Error('ایمیل یا شمارهٔ موبایل را وارد کنید.');
+      if (emailOnlyPasswordRequired && !password) throw new Error('برای ثبت‌نام با ایمیل رمز عبور لازم است.');
       const body: RegisterBody = {
         username: username.trim(), displayName: displayName.trim(),
         email: email.trim() || null, phoneNumber: normalizeDigits(phone.trim()) || null,
@@ -101,13 +105,13 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
 
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}><BrandMark /><Text accessibilityRole="header" style={styles.title}>{mode === 'register' ? 'به دنیای شنوک بپیوندید' : mode === 'otp' ? 'تایید هویت' : 'به شنوک خوش آمدید'}</Text><Text style={styles.subtitle}>پادکست‌ها و کتاب‌های صوتی برای لحظه‌های شنیدنی</Text></View>
+      <View style={styles.header}><BrandMark /><Text accessibilityRole="header" style={styles.title}>{mode === 'register' ? 'به دنیای شنوک بپیوندید' : mode === 'otp' ? 'تایید هویت' : 'به شنوک خوش آمدید'}</Text><Text style={styles.subtitle}>کارت صوتی را اسکن کنید یا شنیدنی دلخواهتان را پیدا کنید.</Text></View>
       <Card style={styles.form}>
         {mode === 'register' ? <>
-          <Field label="نام کاربری" value={username} onChangeText={setUsername} placeholder="نام کاربری" autoCapitalize="none" />
-          <Field label="نام نمایشی" value={displayName} onChangeText={setDisplayName} placeholder="نامی که دیگران می‌بینند" />
+          <Field label="نام کاربری" value={username} onChangeText={setUsername} maxLength={30} rightToLeft={false} placeholder="نام کاربری" autoCapitalize="none" />
+          <Field label="نام نمایشی" value={displayName} onChangeText={setDisplayName} maxLength={50} placeholder="نامی که دیگران می‌بینند" />
           <Field label="ایمیل" value={email} onChangeText={setEmail} placeholder="name@example.com" keyboardType="email-address" rightToLeft={false} autoCapitalize="none" />
-          <Field label="شماره موبایل" value={phone} onChangeText={setPhone} placeholder="09…" keyboardType="phone-pad" rightToLeft={false} />
+          <Field label="شماره موبایل" value={phone} onChangeText={setPhone} maxLength={20} placeholder="09…" keyboardType="phone-pad" rightToLeft={false} />
           <Field label={`رمز عبور${emailOnlyPasswordRequired ? ' · الزامی' : ' · اختیاری برای موبایل'}`} value={password} onChangeText={setPassword} placeholder="حداقل ۸ کاراکتر" secureTextEntry />
           <Text style={styles.hint}>رمز باید شامل حرف بزرگ، حرف کوچک و عدد باشد. برای ثبت‌نام حداقل ایمیل یا موبایل را وارد کنید.</Text>
           <ActionButton label={busy ? 'در حال ثبت‌نام…' : 'ایجاد حساب کاربری'} onPress={submitRegister} disabled={busy} />
@@ -115,7 +119,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
         </> : mode === 'otp' ? <>
           <Text style={styles.formTitle}>کد تایید ۶ رقمی را وارد کنید</Text>
           <Text style={styles.hint}>کد برای {otpContact.phoneNumber || otpContact.email || 'روش ارتباطی ثبت‌شده'} ارسال شده است.</Text>
-          <Field label="کد تایید" value={code} onChangeText={setCode} placeholder="------" keyboardType="number-pad" maxLength={6} rightToLeft={false} />
+          <Field label="کد تایید" value={code} onChangeText={setCode} placeholder="------" keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" rightToLeft={false} />
           <ActionButton label={busy ? 'در حال بررسی…' : 'تایید و ادامه'} onPress={confirmCode} disabled={busy || code.trim().length !== 6} />
           <Pressable accessibilityRole="button" accessibilityLabel="بازگشت" onPress={() => changeMode(otpPurpose === 'register' ? 'register' : 'login')} style={({ pressed }) => [styles.switchAction, pressed && styles.togglePressed]}><Text style={styles.switchText}>بازگشت</Text></Pressable>
         </> : <>
@@ -146,25 +150,25 @@ function normalizeDigits(value: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  content: { flexGrow: 1, paddingHorizontal: theme.spacing.page, paddingVertical: theme.spacing.xl, justifyContent: 'center' },
-  header: { width: '100%', maxWidth: 460, alignSelf: 'center', alignItems: 'center', marginBottom: theme.spacing.lg, backgroundColor: theme.colors.tealTint, paddingHorizontal: 20, paddingVertical: 24, borderRadius: theme.radius.panel },
-  title: { fontFamily: theme.fontBold, color: theme.colors.tealDeep, fontSize: 25, lineHeight: 40, textAlign: 'center', marginTop: theme.spacing.lg },
-  subtitle: { fontFamily: theme.fontRegular, color: theme.colors.tealDeep, fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 24 },
-  form: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.line },
+  root: { flex: 1, backgroundColor: 'transparent' },
+  content: { flexGrow: 1, paddingHorizontal: theme.spacing.page, paddingVertical: 22, justifyContent: 'center' },
+  header: { width: '100%', maxWidth: 460, alignSelf: 'center', alignItems: 'center', marginBottom: 22, paddingHorizontal: 8 },
+  title: { fontFamily: theme.fontBold, color: theme.colors.heading, fontSize: 25, lineHeight: 40, textAlign: 'center', marginTop: 14 },
+  subtitle: { fontFamily: theme.fontRegular, color: theme.colors.heading, fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 24 },
+  form: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: 20, borderRadius: 30 },
   formTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 17, lineHeight: 28, textAlign: 'right', marginBottom: 8 },
   hint: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, lineHeight: 22, textAlign: 'right', marginBottom: 16 },
-  toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.md, padding: 4, marginBottom: 20, gap: 4 },
-  toggleButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: 'transparent' },
-  toggleButtonActive: { backgroundColor: theme.colors.tealDeep, borderColor: theme.colors.tealDeep, ...theme.elevation.sm },
+  toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: 26, padding: 4, marginBottom: 20, gap: 4 },
+  toggleButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: 'transparent' },
+  toggleButtonActive: { backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.line, ...theme.elevation.sm },
   toggle: { fontFamily: theme.fontBold, textAlign: 'center', paddingVertical: 8, color: theme.colors.muted, fontSize: 14, lineHeight: 24 },
-  toggleActive: { color: theme.colors.onTeal },
+  toggleActive: { color: theme.colors.link },
   togglePressed: { opacity: 0.8 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 16 },
   dividerLabel: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, lineHeight: 20 },
   rule: { flex: 1, height: 1, backgroundColor: theme.colors.surfaceRaised },
-  switchAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12, borderRadius: theme.radius.sm },
+  switchAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12, borderRadius: 24 },
   switchText: { fontFamily: theme.fontRegular, color: theme.colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 24 },
-  link: { fontFamily: theme.fontBold, color: theme.colors.coralDeep },
+  link: { fontFamily: theme.fontBold, color: theme.colors.link },
   legal: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 11, lineHeight: 20, textAlign: 'center', marginTop: 20 },
 });

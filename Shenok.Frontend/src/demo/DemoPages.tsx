@@ -1,37 +1,18 @@
 import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton, Card, IconButton, SectionTitle } from '../components/ui';
+import { AppIcon } from '../components/AppIcon';
 import { theme } from '../theme';
-import { persianNumber } from '../content/editorial';
-import { DEMO_CONTENT_ENABLED, demoPages, type DemoEpisode, type DemoPage } from './catalog';
-
-export function DemoShelf({ onOpenPage }: { onOpenPage: (id: string) => void }) {
-  if (!DEMO_CONTENT_ENABLED) return null;
-
-  return <View style={styles.shelf}>
-    <SectionTitle title="برای امتحان کردن شنوک" />
-    <Text style={styles.shelfDescription}>{persianNumber(demoPages.length)} صفحهٔ نمونه با {persianNumber(demoPages.reduce((sum, page) => sum + page.episodes.length, 0))} صدای کوتاه؛ بدون نیاز به بارگذاری فایل.</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cardList}>
-      {demoPages.map((page) => <Pressable key={page.id} onPress={() => onOpenPage(page.id)} accessibilityRole="button" accessibilityLabel={`باز کردن صفحهٔ نمونه ${page.title}`} style={({ pressed }) => [styles.sampleCard, pressed && styles.pressed]}>
-        <Image source={page.cover} style={styles.cover} accessibilityLabel={`تصویر جلد ${page.title}`} />
-        <View style={styles.cardBody}>
-          <View style={styles.badge}><Text style={styles.badgeText}>محتوای نمونه</Text></View>
-          <Text style={styles.title}>{page.title}</Text>
-          <Text style={styles.subtitle}>{page.subtitle}</Text>
-          <Text style={styles.meta}>{persianNumber(page.episodes.length)} قطعه · {page.category}</Text>
-        </View>
-      </Pressable>)}
-    </ScrollView>
-  </View>;
-}
+import { persianNumber } from '../content/format';
+import { type DemoEpisode, type DemoPage } from './catalog';
 
 export function DemoSearchResults({ pages, onOpenPage }: { pages: readonly DemoPage[]; onOpenPage: (id: string) => void }) {
   return <View>
-    <SectionTitle title="ویس‌های تستی داخل اپ" />
-    <Text style={styles.shelfDescription}>گفتار فارسی کوتاه برای تست پلیر؛ پخش محلی است و در آمار سرور ثبت نمی‌شود.</Text>
+    <SectionTitle title="نمونه‌های شنوک" />
+    <Text style={styles.shelfDescription}>این نمونه‌ها روی دستگاه پخش می‌شوند و در آمار شنیدن حساب شما ثبت نمی‌شوند.</Text>
     {pages.map((page) => <Pressable key={page.id} accessibilityRole="button" accessibilityLabel={`باز کردن ${page.title}`} onPress={() => onOpenPage(page.id)} style={({ pressed }) => [styles.searchResult, pressed && styles.pressed]}>
       <Image source={page.cover} style={styles.searchCover} />
-      <View style={styles.episodeCopy}><Text style={styles.title}>{page.title}</Text><Text style={styles.meta}>نمونهٔ محلی · {persianNumber(page.episodes.length)} ویس گفتاری</Text><Text style={styles.subtitle}>{page.subtitle}</Text></View>
+      <View style={styles.episodeCopy}><Text style={styles.title}>{page.title}</Text><Text style={styles.meta}>نمونهٔ محلی · {persianNumber(page.episodes.length)} قسمت</Text><Text style={styles.subtitle}>{page.subtitle}</Text></View>
     </Pressable>)}
   </View>;
 }
@@ -46,7 +27,7 @@ export function DemoPageScreen({ page, onBack, onPlay }: { page: DemoPage; onBac
       <Text style={styles.detailTitle}>{page.title}</Text>
       <Text style={styles.detailSubtitle}>{page.subtitle}</Text>
       <Text style={styles.creator}>{page.creator} · {persianNumber(page.episodes.length)} قطعه · {durationLabel(total)}</Text>
-      <ActionButton label="پخش از ابتدا" onPress={() => onPlay(page.episodes[0])} style={styles.playAll} />
+      <ActionButton label="پخش قسمت اول" onPress={() => onPlay(page.episodes[0])} style={styles.playAll} />
     </Card>
     <SectionTitle title="دربارهٔ این صفحه" />
     <Text style={styles.description}>{page.description}</Text>
@@ -58,9 +39,9 @@ export function DemoPageScreen({ page, onBack, onPlay }: { page: DemoPage; onBac
         <Text style={styles.episodeDescription}>{episode.description}</Text>
         <Text style={styles.meta}>{durationLabel(episode.duration)} · {episode.spoken ? 'گفتار فارسی' : 'بی‌کلام'}</Text>
       </View>
-      <Text style={styles.playGlyph}>▶</Text>
+      <AppIcon name="play" color={theme.colors.link} />
     </Pressable>)}
-    <Text style={styles.disclosure}>این مجموعهٔ آزمایشی داخل برنامه قرار دارد. پخش آن آفلاین است و دنبال‌کردن، خرید یا ثبت پیشرفت در سرور را شبیه‌سازی نمی‌کند.</Text>
+    <Text style={styles.disclosure}>پخش این نمونه در آمار شنیدن شما ثبت نمی‌شود.</Text>
   </ScrollView>;
 }
 
@@ -70,35 +51,29 @@ function durationLabel(seconds: number): string {
 }
 
 const styles = StyleSheet.create({
-  shelf: { marginTop: 7 },
   searchResult: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, padding: 12, marginBottom: 10, borderRadius: 18, backgroundColor: theme.colors.surface },
-  searchCover: { width: 64, height: 74, borderRadius: 12 },
+  searchCover: { width: 58, height: 58, borderRadius: 18 },
   shelfDescription: { fontFamily: theme.fontRegular, color: theme.colors.muted, textAlign: 'right', fontSize: 12, lineHeight: 20, marginTop: -3, marginBottom: 12 },
-  cardList: { flexDirection: 'row-reverse', gap: 12, paddingBottom: 8 },
-  sampleCard: { width: 222, borderRadius: 22, overflow: 'hidden', backgroundColor: theme.colors.surface },
-  cover: { width: 222, height: 166, resizeMode: 'cover' },
-  cardBody: { padding: 13, gap: 5, alignItems: 'flex-end' },
-  badge: { backgroundColor: theme.colors.surfaceSoft, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-end' },
-  badgeText: { fontFamily: theme.fontBold, color: theme.colors.teal, fontSize: 10, fontWeight: '700' },
+  badge: { backgroundColor: theme.colors.surfaceSoft, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, alignSelf: 'center' },
+  badgeText: { fontFamily: theme.fontBold, color: theme.colors.secondary, fontSize: 10, fontWeight: '700' },
   title: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 15, fontWeight: '800', textAlign: 'right', lineHeight: 23 },
   subtitle: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, textAlign: 'right', lineHeight: 20, minHeight: 40 },
-  meta: { fontFamily: theme.fontRegular, color: theme.colors.teal, fontSize: 11, textAlign: 'right', marginTop: 4, lineHeight: 18 },
+  meta: { fontFamily: theme.fontRegular, color: theme.colors.secondary, fontSize: 11, textAlign: 'right', marginTop: 4, lineHeight: 18 },
   pressed: { opacity: 0.8 },
   detailContent: { padding: 20, paddingTop: 13, paddingBottom: 32 },
   header: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
   headerLabel: { fontFamily: theme.fontBold, color: theme.colors.muted, fontSize: 13, fontWeight: '700' },
-  hero: { padding: 14 },
-  detailCover: { width: '100%', aspectRatio: 1.4, resizeMode: 'cover', borderRadius: 17, marginBottom: 14 },
-  detailTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 24, fontWeight: '800', textAlign: 'right', lineHeight: 34, marginTop: 10 },
-  detailSubtitle: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 14, textAlign: 'right', lineHeight: 24, marginTop: 4 },
-  creator: { fontFamily: theme.fontRegular, color: theme.colors.teal, fontSize: 11, lineHeight: 20, textAlign: 'right', marginTop: 8 },
-  playAll: { marginTop: 15 },
+  hero: { padding: 16, alignItems: 'center' },
+  detailCover: { width: 180, height: 180, alignSelf: 'center', resizeMode: 'cover', borderRadius: 32, marginBottom: 14 },
+  detailTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 24, fontWeight: '800', textAlign: 'center', lineHeight: 34, marginTop: 10 },
+  detailSubtitle: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 14, textAlign: 'center', lineHeight: 24, marginTop: 4 },
+  creator: { fontFamily: theme.fontRegular, color: theme.colors.secondary, fontSize: 11, lineHeight: 20, textAlign: 'center', marginTop: 8 },
+  playAll: { marginTop: 15, alignSelf: 'stretch' },
   description: { fontFamily: theme.fontRegular, color: theme.colors.muted, textAlign: 'right', fontSize: 14, lineHeight: 26 },
   episode: { flexDirection: 'row-reverse', alignItems: 'center', gap: 11, padding: 14, backgroundColor: theme.colors.surface, borderRadius: 18, marginBottom: 10 },
   episodeNumber: { backgroundColor: theme.colors.surfaceSoft, width: 32, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  number: { fontFamily: theme.fontBold, color: theme.colors.teal, fontSize: 13, fontWeight: '700' },
+  number: { fontFamily: theme.fontBold, color: theme.colors.secondary, fontSize: 13, fontWeight: '700' },
   episodeCopy: { flex: 1 },
   episodeDescription: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, textAlign: 'right', lineHeight: 21, marginTop: 4 },
-  playGlyph: { fontFamily: theme.fontRegular, color: theme.colors.coral, fontSize: 18 },
   disclosure: { fontFamily: theme.fontRegular, color: theme.colors.muted, textAlign: 'right', fontSize: 11, lineHeight: 21, marginTop: 16 },
 });

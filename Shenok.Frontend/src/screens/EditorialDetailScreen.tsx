@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { DEMO_CONTENT_ENABLED, demoPages } from '../demo/catalog';
 import { ScreenHeader } from '../components/ui';
 import { AppIcon } from '../components/AppIcon';
@@ -35,14 +35,14 @@ export function EditorialDetailScreen({ onBack, item, onOpenDemoPage, onSearch }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
+  pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
   art: { width: '100%', height: 210, resizeMode: 'cover', borderRadius: 22 },
-  badge: { fontFamily: theme.fonts.regular, fontSize: 10, color: theme.colors.coralDeep, textAlign: 'right', marginTop: 16, marginBottom: 7 },
+  badge: { fontFamily: theme.fonts.regular, fontSize: 10, color: theme.colors.link, textAlign: 'right', marginTop: 16, marginBottom: 7 },
   title: { fontFamily: theme.fontBold, fontSize: 21, lineHeight: 34, color: theme.colors.ink, textAlign: 'right' },
   description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 27, color: theme.colors.muted, textAlign: 'right', marginVertical: 12 },
-  note: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 24, color: theme.colors.teal, backgroundColor: '#ECF2F0', padding: 13, borderRadius: 16, textAlign: 'right', marginBottom: 12 },
-  primary: { flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 9, borderRadius: theme.radius.pill, minHeight: 50, backgroundColor: theme.colors.coral, paddingHorizontal: 14, marginTop: 6 },
+  note: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 24, color: theme.colors.secondary, backgroundColor: '#ECF2F0', padding: 13, borderRadius: 16, textAlign: 'right', marginBottom: 12 },
+  primary: { flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 9, borderRadius: theme.radius.pill, minHeight: 50, backgroundColor: theme.colors.accent, paddingHorizontal: 14, marginTop: 6 },
   primaryText: { fontFamily: theme.fontBold, fontSize: 12, color: '#FFFFFF' },
   secondary: { justifyContent: 'center', alignItems: 'center', minHeight: 49, marginTop: 6 },
-  secondaryText: { fontFamily: theme.fontBold, color: theme.colors.teal, fontSize: 12 },
+  secondaryText: { fontFamily: theme.fontBold, color: theme.colors.secondary, fontSize: 12 },
 });

@@ -1,9 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { api } from '../../api/client';
+import { AppIcon } from '../AppIcon';
 import type { PageCard, PageVoice } from '../../api/types';
-import { PageArt, ActionButton, IconButton, ListItem } from '../ui';
-import { persianNumber } from '../../content/editorial';
+import { PageArt, ListItem } from '../ui';
+import { persianNumber } from '../../content/format';
 import { theme } from '../../theme';
 
 export function formatTime(seconds: number): string {
@@ -18,52 +18,44 @@ export const PageCardRow = React.memo(function PageCardRow({ page, onOpenPage }:
   const onPress = React.useCallback(() => onOpenPage(page.id), [page.id, onOpenPage]);
   return (
     <ListItem onPress={onPress} style={styles.pageRow} accessibilityLabel={`باز کردن ${page.title}`}>
-      <PageArt cover={page.cover} title={page.title} size={74} />
+      <PageArt cover={page.cover} title={page.title} size={56} radius={28} />
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={2}>{page.title}</Text>
-        <Text style={styles.rowMeta}>{page.unavailable ? 'برای مشاهده، دسترسی صفحه را بررسی کنید' : `${persianNumber(page.subscriberCount)} همراه`}</Text>
+        <Text style={styles.rowMeta}>{page.unavailable ? 'برای مشاهده، دسترسی صفحه را بررسی کنید' : `${persianNumber(page.subscriberCount)} دنبال‌کننده`}</Text>
       </View>
       <Text style={styles.rowArrow}>‹</Text>
     </ListItem>
   );
 });
 
-export const VoiceRow = React.memo(function VoiceRow({ voice, onPlay, onQueue, onDownload }: {
-  voice: PageVoice; onPlay: () => void; onQueue: () => void; onDownload: () => void;
+export const VoiceRow = React.memo(function VoiceRow({ voice, cover, onPlay, onQueue, onDownload }: {
+  voice: PageVoice; cover?: string | null; onPlay: () => void; onQueue: () => void; onDownload: () => void;
 }) {
   const progress = voice.isCompleted ? 'تمام‌شده' : voice.positionSeconds ? `ادامه از ${formatTime(voice.positionSeconds)}` : '';
   const meta = [formatTime(voice.duration || 0), progress].filter(Boolean).join(' · ');
   return (
-    <ListItem style={styles.voiceListItem} accessibilityLabel={voice.title}>
-      <PressableRegion onPress={onPlay}>
-        <PageArt title={voice.title} size={62} />
+    <View style={styles.voiceListItem}>
+      <Pressable accessibilityRole="button" accessibilityLabel={'پخش ' + voice.title} onPress={onPlay} style={styles.pressable}>
+        <PageArt title={voice.title} cover={cover} size={46} />
         <View style={styles.rowText}>
           <Text numberOfLines={2} style={styles.rowTitle}>{voice.title}</Text>
           <Text style={styles.rowMeta}>{meta}</Text>
         </View>
-        <Text style={styles.playInline}>▶</Text>
-      </PressableRegion>
-      <View style={styles.voiceActions}>
-        <PressableRegion onPress={onQueue}><Text style={styles.link}>＋ افزودن به فهرست</Text></PressableRegion>
-        <PressableRegion onPress={onDownload}><Text style={styles.rowMeta}>↓ ثبت دانلود</Text></PressableRegion>
-      </View>
-    </ListItem>
+        <AppIcon name="play" size={18} color={theme.colors.link} />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={'افزودن به فهرست، ' + voice.title} onPress={onQueue} style={styles.action}><AppIcon name="plus" /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={'درخواست دریافت، ' + voice.title} onPress={onDownload} style={styles.action}><AppIcon name="download" /></Pressable>
+    </View>
   );
 });
 
-function PressableRegion({ onPress, children }: { onPress: () => void; children: React.ReactNode }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.pressable}>{children}</Pressable>;
-}
-
 const styles = StyleSheet.create({
-  pageRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.line },
+  pageRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, padding: 3, paddingLeft: 9, marginBottom: 16, borderRadius: 34 },
   rowText: { flex: 1 },
   rowTitle: { color: theme.colors.ink, fontSize: 15, lineHeight: 26, fontFamily: theme.fontBold, textAlign: 'right' },
   rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', marginTop: 5, lineHeight: 22 },
-  rowArrow: { color: theme.colors.teal, fontFamily: theme.fontRegular, fontSize: 26, paddingHorizontal: 8 },
-  voiceListItem: { padding: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.line },
-  pressable: { flexDirection: 'row-reverse', alignItems: 'center', minHeight: 44, gap: 11, flexShrink: 1 },
-  voiceActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginTop: 9, paddingTop: 9, borderTopWidth: 1, borderTopColor: theme.colors.line },
-  playInline: { color: theme.colors.coral, fontSize: 17, fontFamily: theme.fontBold, padding: 10, borderRadius: theme.radius.pill, backgroundColor: theme.colors.coralTint },
-  link: { color: theme.colors.teal, fontFamily: theme.fontBold, fontSize: 13, textAlign: 'right', marginTop: 8 },
+  rowArrow: { color: theme.colors.secondary, fontFamily: theme.fontRegular, fontSize: 26, paddingHorizontal: 8 },
+  voiceListItem: { flexDirection: 'row-reverse', alignItems: 'center', padding: 8, marginBottom: 12, backgroundColor: theme.colors.surface, borderRadius: 20, ...theme.elevation.sm },
+  pressable: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', minHeight: 48, gap: 10 },
+  action: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

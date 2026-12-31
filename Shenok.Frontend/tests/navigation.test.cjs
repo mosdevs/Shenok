@@ -2,12 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadTS, createHooks, findAll, native } = require('./helpers/render-harness.cjs');
 
+const screens = ['HomeScreen', 'SearchScreen', 'PageDetailScreen', 'LibraryScreen', 'ProfileScreen', 'PlayerScreen', 'ScanScreen', 'SettingsScreen', 'PlaylistScreen', 'StoreScreen', 'CreatorScreen'];
+const mocks = Object.fromEntries(screens.map((name) => [`./${name}`, { [name]: name }]));
+
 test('playlist picker exposes every page of lists, supports cancellation and keeps unique voice IDs', async () => {
   const hooks = createHooks();
   const requests = [];
   let replaced;
-  const screens = ['HomeScreen', 'SearchScreen', 'PageDetailScreen', 'LibraryScreen', 'ProfileScreen', 'PlayerScreen', 'ScanScreen', 'SettingsScreen', 'PlaylistScreen', 'StoreScreen', 'CreatorScreen', 'EditorialDetailScreen', 'CategoryScreen', 'FeedSectionScreen', 'CollectionScreen', 'NotificationsScreen', 'FiltersScreen'];
-  const mocks = Object.fromEntries(screens.map((name) => [`./${name}`, { [name]: name }]));
   const lists = Array.from({ length: 23 }, (_, index) => ({ id: `list-${index}`, name: `فهرست ${index}`, voiceCount: 1 }));
   const { MainApp } = loadTS('src/screens/MainApp.tsx', {
     ...mocks, react: hooks.React, 'react-native': native,
@@ -23,9 +24,9 @@ test('playlist picker exposes every page of lists, supports cancellation and kee
     '../demo/catalog': { findDemoPage: () => undefined },
     '../components/BottomDock': { BottomDock: 'BottomDock' },
     '../components/ui': { ActionButton: 'ActionButton', InlineMessage: 'InlineMessage' },
-    '../content/editorial': { persianNumber: String },
+    '../content/format': { persianNumber: String },
   });
-  const render = () => hooks.render(MainApp, { onSignedOut() {} });
+  const render = () => hooks.render(MainApp);
   findAll(render(), (item) => item.type === 'HomeScreen')[0].props.onOpenPage('page-1');
   await findAll(render(), (item) => item.type === 'PageDetailScreen')[0].props.onAddToPlaylist('voice-new');
   assert.equal(findAll(render(), (item) => item.type === 'Modal')[0].props.visible, true);
@@ -41,4 +42,58 @@ test('playlist picker exposes every page of lists, supports cancellation and kee
   await findAll(render(), (item) => item.type === 'PageDetailScreen')[0].props.onAddToPlaylist('voice-next');
   findAll(render(), (item) => item.type === 'Modal')[0].props.onRequestClose();
   assert.equal(findAll(render(), (item) => item.type === 'Modal')[0].props.visible, false);
+});
+
+test('نوار پایین در موبایل و تبلت پنج گزینهٔ راست‌به‌چپ با اسکن در وسط دارد', () => {
+  const { React } = createHooks();
+  for (const width of [320, 390, 768]) {
+    const { BottomDock } = loadTS('src/components/BottomDock.tsx', {
+      react: React, 'react-native': { ...native, Pressable: 'Pressable', View: 'View', Text: 'Text', useWindowDimensions: () => ({ width }) },
+      'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0 }) }, './AppIcon': { AppIcon: 'AppIcon' },
+    });
+    const selected = [];
+    const tree = BottomDock({ active: 'scan', onSelect: t => selected.push(t) });
+    assert.equal(findAll(tree, n => n.props.accessibilityRole === 'tablist')[0].props.style.flexDirection, 'row-reverse');
+    const tabs = findAll(tree, n => n.props.accessibilityRole === 'tab');
+    assert.deepEqual(tabs.map(n => n.props.accessibilityLabel), ['خانه', 'جستجو', 'اسکن', 'کتابخانه من', 'پروفایل']);
+    assert.deepEqual(tabs.map(n => n.props.accessibilityState.selected), [false, false, true, false, false]);
+    tabs.forEach(t => t.props.onPress());
+    assert.deepEqual(selected, ['home', 'search', 'scan', 'library', 'profile']);
+  }
+});
+
+test('پخش دیررس پس از بازگشت باز نمی‌شود و نتیجهٔ اسکن با کوچک‌شدن پخش‌کننده باقی می‌ماند', async () => {
+  const hooks = createHooks();
+  let resolveStart;
+  let playbackSession = 0;
+  const startPlayback = () => new Promise(resolve => { resolveStart = resolve; });
+  const { MainApp } = loadTS('src/screens/MainApp.tsx', {
+    ...mocks, react: hooks.React, 'react-native': native,
+    '../api/client': { api: { startPlayback }, makeClientId: () => String(++playbackSession), messageFor: e => e.message },
+    '../components/ui': {}, '../components/BottomDock': { BottomDock: 'BottomDock' }, '../demo/DemoPages': {}, '../demo/catalog': {},
+  });
+  const get = type => findAll(hooks.render(MainApp), n => n.type === type)[0]?.props;
+  get('HomeScreen').onOpenPage('page');
+  const waiting = get('PageDetailScreen').onPlay({ id: 'other', title: 'صدای قدیمی' }, { title: 'صفحه' });
+  get('PageDetailScreen').onBack();
+  resolveStart({ audioUrl: '/ignored', duration: 15 }); await waiting;
+  assert.equal(get('PlayerScreen'), undefined);
+  get('BottomDock').onSelect('scan');
+  const scanned = { page: { id: 'page', title: 'صفحه' }, voice: { id: 'v', title: 'صدا', audioUrl: '/direct', duration: 60 }, resumePositionSeconds: 12 };
+  await get('ScanScreen').onPlay(scanned);
+  const first = get('PlayerScreen');
+  assert.equal(first.route.resumeAt, 12);
+  assert.equal(get('ScanScreen').active, false);
+  const retry = first.onRetry(25);
+  resolveStart({audioUrl: '/new', duration: 60}); await retry;
+  assert.equal(get('PlayerScreen').route.playSessionId, first.route.playSessionId);
+  assert.equal(get('PlayerScreen').route.resumeAt, 25);
+  get('PlayerScreen').onBack();
+  assert.equal(get('ScanScreen').active, true);
+  assert.equal(get('PlayerScreen').minimized, true);
+  await get('ScanScreen').onPlay(scanned);
+  assert.notEqual(get('PlayerScreen').route.playSessionId, first.route.playSessionId);
+  get('PlayerScreen').onClose();
+  assert.equal(get('PlayerScreen'), undefined);
+  hooks.cleanup();
 });

@@ -265,3 +265,44 @@ test('an expired request aborts its fetch, reports a timeout, and releases its t
   assert.equal(calls[0].options.signal.aborted, true);
   assert.equal(timers.pending.size, 0);
 });
+
+test('وضعیت علاقه‌مندی در صفحهٔ بعدی بدون بارگذاری جزئیات صفحه‌ها پیدا می‌شود', async () => {
+  const first = Array.from({ length: 50 }, (_, i) => ({ pageId: 'a' + i }));
+  const { client, calls } = harness({ responses: [json({items: first}), json({items: [{pageId: 'target'}]}), json({items: []})] });
+  assert.equal(await client.api.isFavorite('target'), true);
+  assert.equal(await client.api.isFavorite('absent'), false);
+  assert.deepEqual(calls.map(({url}) => new URL(url).pathname + new URL(url).search), [
+    '/favorites?limit=50&offset=0', '/favorites?limit=50&offset=50', '/favorites?limit=50&offset=0',
+  ]);
+});
+
+test('پیام اسکن بی‌نتیجه و صفحهٔ قفل‌شده با خطای عمومی تفاوت دارد', () => {
+  const { client: { messageFor, ApiError } } = harness();
+  assert.match(messageFor(new ApiError(404, { detail: 'No waveform matched.' })), /شناسایی نشد/);
+  assert.match(messageFor(new ApiError(403, { detail: 'The page is locked.' })), /اسکن/);
+  assert.doesNotMatch(messageFor(new ApiError(403, { detail: 'Forbidden' })), /اسکن/);
+});
+
+test('درخواست معطل از حساب قبلی برای حساب جدید ارسال نمی‌شود', async () => {
+  let resolveFirst;
+  const { client, calls } = harness({ responses: [() => new Promise(resolve => { resolveFirst = resolve; }), json({ username: 'new' })] });
+  await client.saveSession(tokens());
+  const pending = client.api.addFavorite('page-id');
+  await client.clearSession();
+  await client.saveSession({ ...tokens(), accessToken: 'current-login' });
+  resolveFirst(json({}, 401));
+  await assert.rejects(pending, { status: 401 });
+  assert.equal((await client.api.me()).username, 'new');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer current-login');
+});
+
+test('نوسازی توکن در همان حساب، شناسهٔ ورود را تغییر نمی‌دهد', async () => {
+  const { client } = harness({ responses: [json(tokens()), json({ username: 'same' })] });
+  await client.saveSession(tokens(Date.now() - 1));
+  const before = client.api.sessionGeneration();
+  await client.api.me();
+  assert.equal(client.api.sessionGeneration(), before);
+  await client.clearSession();
+  assert.notEqual(client.api.sessionGeneration(), before);
+});

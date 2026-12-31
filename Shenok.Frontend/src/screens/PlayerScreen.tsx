@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { type ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { setAudioModeAsync } from 'expo-audio';
 import { api, messageFor } from '../api/client';
-import { ActionButton, Card, InlineMessage, ScreenHeader } from '../components/ui';
+import { ActionButton, InlineMessage, ScreenHeader, PageArt } from '../components/ui';
+import { AppIcon } from '../components/AppIcon';
+import { usePlayback } from './usePlayback';
 import { theme } from '../theme';
 
-type RoutePlayer = {
+export type RoutePlayer = {
   kind: 'player';
+  playSessionId: string;
   voiceId: string;
   title: string;
   audioUrl: string;
@@ -16,21 +19,32 @@ type RoutePlayer = {
   notice?: string;
   storePath?: string;
   demoAudioSource?: number;
-  artwork?: any;
+  artwork?: ImageSourcePropType;
   pageTitle?: string;
 };
 
 type PlayerScreenProps = {
   route: RoutePlayer;
+  minimized?: boolean;
+  onProgress?: (id: string, positionSeconds: number, isCompleted: boolean) => void;
+  onRetry?: (positionSeconds: number) => void;
+  onStarted?: (route: RoutePlayer) => void;
+  onExpand?: () => void;
+  onClose?: () => void;
+  onQueue?: () => void;
   onBack: () => void;
   onStore: () => void;
   onDownload: () => void;
 };
 
-export function PlayerScreen({ route, onBack, onStore, onDownload }: PlayerScreenProps) {
+export function PlayerScreen({ route, onBack, onStore, onDownload, onQueue, onStarted, onProgress, onRetry, minimized, onExpand, onClose }: PlayerScreenProps) {
   const isDemo = route.demoAudioSource !== undefined;
-  const player = useAudioPlayer(route.demoAudioSource ?? route.audioUrl, { updateInterval: 1000 });
-  const status = useAudioPlayerStatus(player);
+  const { player, status } = usePlayback(route.demoAudioSource ?? route.audioUrl);
+  const announced = useRef(false);
+  const [trackWidth, setTrackWidth] = useState(0);
+  useEffect(() => {
+    if (status.playing && !announced.current) { announced.current = true; onStarted?.(route); }
+  }, [status.playing, onStarted, route]);
   const resumeAt = Number.isFinite(route.resumeAt) ? Math.max(0, route.resumeAt) : 0;
   const currentTime = useRef(resumeAt);
   const lastProgress = useRef(resumeAt);
@@ -39,7 +53,7 @@ export function PlayerScreen({ route, onBack, onStore, onDownload }: PlayerScree
   const wasPlaying = useRef(false);
   const progressQueue = useRef(Promise.resolve());
   const lastReport = useRef('');
-  const sessionId = useRef(`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+  const generation = useRef(api.sessionGeneration());
   const [speed, setSpeed] = useState(1);
   const [initializing, setInitializing] = useState(true);
   const [playbackError, setPlaybackError] = useState('');
@@ -52,18 +66,22 @@ export function PlayerScreen({ route, onBack, onStore, onDownload }: PlayerScree
   const speedLabel = persianNumber(String(speed).replace('.', '٫'));
 
   const saveProgress = useCallback((positionSeconds = currentTime.current, completed = completedOnce.current, isSeek = false) => {
-    if (isDemo || !initialized.current) return Promise.resolve();
+    if (isDemo || !initialized.current || generation.current !== api.sessionGeneration()) return Promise.resolve();
     const positionSecondsSafe = Math.max(0, Math.floor(positionSeconds));
     const key = `${positionSecondsSafe}:${completed}:${isSeek}`;
     if (lastReport.current === key) return progressQueue.current;
     lastReport.current = key;
+    onProgress?.(route.voiceId, positionSecondsSafe, completed);
     lastProgress.current = positionSecondsSafe;
     // Preserve report order so an earlier update cannot overwrite a later seek.
     progressQueue.current = progressQueue.current
-      .then(() => api.reportProgress(route.voiceId, { playSessionId: sessionId.current, positionSeconds: positionSecondsSafe, completed, isSeek }))
+      .then(() => {
+        if (generation.current !== api.sessionGeneration()) return;
+        return api.reportProgress(route.voiceId, { playSessionId: route.playSessionId, positionSeconds: positionSecondsSafe, completed, isSeek });
+      })
       .catch(() => { if (lastReport.current === key) lastReport.current = ''; });
     return progressQueue.current;
-  }, [isDemo, route.voiceId]);
+  }, [isDemo, route.voiceId, route.playSessionId, onProgress]);
 
   useEffect(() => { setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined); }, []);
   useEffect(() => {
@@ -132,77 +150,104 @@ export function PlayerScreen({ route, onBack, onStore, onDownload }: PlayerScree
     } catch (e) { setPlaybackError(messageFor(e)); }
   }, [duration, status.playing, player, saveProgress]);
   const leavePlayer = useCallback(() => {
-    player.pause();
     void saveProgress();
     onBack();
-  }, [onBack, player, saveProgress]);
+  }, [onBack, saveProgress]);
   const setRate = useCallback((next: number) => {
     try { player.setPlaybackRate(next); setSpeed(next); setPlaybackError(''); }
     catch (e) { setPlaybackError(messageFor(e)); }
   }, [player]);
 
-  return <ScrollView style={styles.scroll} contentContainerStyle={styles.playerPage}>
+  const percent = duration > 0 ? Math.max(0, Math.min(100, position * 100 / duration)) : 0;
+  const progress = <View accessibilityRole="progressbar" accessibilityLabel="پیشرفت پخش"
+    aria-valuemin={0} aria-valuemax={duration || 1} aria-valuenow={Math.min(duration || 1, position)}
+    accessibilityValue={{ min: 0, max: duration || 1, now: Math.min(duration || 1, position), text: formatTime(position) + ' از ' + formatTime(duration) }} style={styles.timeline}>
+    <View style={[styles.fill, { width: (percent + '%') as `${number}%` }]} />
+    {!minimized && <View style={[styles.thumb, { left: (percent + '%') as `${number}%` }]} />}
+  </View>;
+  const loadFailed = !!status.error || (!!playbackError && !initialized.current);
+  const retry = () => onRetry?.(Math.floor(position));
+  const toggle = loadFailed && onRetry
+    ? <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="تلاش دوباره برای پخش" style={minimized ? styles.miniAction : styles.playButton}>
+        <AppIcon name="refresh" size={minimized ? 23 : 32} />
+      </Pressable>
+    : <Pressable onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={status.playing ? 'مکث' : 'پخش'}
+    disabled={initializing} accessibilityState={{ disabled: initializing, busy: initializing }} style={minimized ? styles.miniAction : styles.playButton}>
+    <AppIcon name={status.playing ? 'pause' : 'play'} size={minimized ? 23 : 32} />
+  </Pressable>;
+  const subtitle = route.pageTitle || (isDemo ? 'نمونهٔ شنوک' : 'شنوک');
+  const error = playbackError || (loadFailed ? 'دریافت صدا ممکن نشد. برای تلاش دوباره، دکمهٔ بازپخش را بزنید.' : status.needsGesture ? 'برای شروع، دکمهٔ پخش را لمس کنید.' : '');
+  const art = (size: number) => <PageArt title={subtitle} size={size} source={isDemo ? route.artwork : undefined}
+    cover={route.artwork && typeof route.artwork === 'object' && 'uri' in route.artwork ? route.artwork.uri : undefined} radius={minimized ? 22 : 32} />;
+  if (minimized) return <View style={styles.strip}>
+    <View style={styles.miniRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel={'باز کردن پخش‌کننده ' + route.title} onPress={onExpand} style={styles.miniCopy}>
+        {art(44)}<View style={styles.copy}><Text numberOfLines={1} style={styles.miniTitle}>{route.title}</Text>
+          <Text numberOfLines={1} style={styles.small}>{error || (initializing ? 'آماده‌سازی…' : subtitle)}</Text></View>
+      </Pressable>
+      {toggle}
+      <Pressable accessibilityRole="button" accessibilityLabel="بستن پخش‌کننده" onPress={onClose} style={styles.miniAction}><AppIcon name="close" size={21} color={theme.colors.muted} /></Pressable>
+    </View>
+    {progress}
+  </View>;
+  return <ScrollView style={styles.scroll} contentContainerStyle={styles.playerPage} showsVerticalScrollIndicator={false}>
     <ScreenHeader title="در حال پخش" onBack={leavePlayer} />
-    <View style={styles.playerArtwork}>{route.artwork ? <Image source={route.artwork} style={{ width: '100%', height: '100%', borderRadius: 30 }} /> : <Text style={styles.playerWave}>≈  ♫  ≈</Text>}</View>
-    <Text style={styles.playerOverline}>{isDemo ? 'قطعهٔ نمونه · پخش آفلاین' : 'قسمت صوتی شنوک'}</Text>
-    <Text style={styles.playerTitle}>{route.title}</Text>
-    <Text style={styles.playerMeta}>{route.pageTitle || 'صدای شنوک · روایت شنیدنی'}</Text>
-    <Card style={styles.playerCard}>
-      <View accessibilityRole="progressbar" accessibilityLabel="پیشرفت پخش" accessibilityValue={{ min: 0, max: duration || 1, now: Math.min(duration || 1, position), text: `${formatTime(position)} از ${formatTime(duration)}` }} style={styles.timeline}><View style={[styles.timelineFill, { width: `${duration ? Math.min(100, position / duration * 100) : 0}%` }]} /></View>
-      <View style={styles.timeRow}><Text style={styles.rowMeta}>{formatTime(duration)}</Text><Text style={styles.rowMeta}>{formatTime(position)}</Text></View>
-      <View style={styles.playerControls}>
-        <Pressable onPress={() => seek(15)} accessibilityRole="button" accessibilityLabel="۱۵ ثانیه جلو" disabled={initializing} accessibilityState={{ disabled: initializing }} style={styles.skip}><Text style={styles.skipText}>+۱۵</Text></Pressable>
-        <Pressable onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={status.playing ? 'مکث' : 'پخش'} disabled={initializing} accessibilityState={{ disabled: initializing, busy: initializing }} style={styles.playButton}><Text style={styles.playGlyph}>{status.playing ? 'Ⅱ' : '▶'}</Text></Pressable>
-        <Pressable onPress={() => seek(-15)} accessibilityRole="button" accessibilityLabel="۱۵ ثانیه عقب" disabled={initializing} accessibilityState={{ disabled: initializing }} style={styles.skip}><Text style={styles.skipText}>−۱۵</Text></Pressable>
-      </View>
-      <View style={styles.playerExtras}>
-        <Pressable onPress={() => setRate(nextSpeed)} accessibilityRole="button" accessibilityLabel={`سرعت پخش ${speedLabel} برابر`} accessibilityHint={`تغییر سرعت به ${persianNumber(String(nextSpeed).replace('.', '٫'))} برابر`} disabled={initializing} accessibilityState={{ disabled: initializing }} style={styles.pill}><Text accessibilityLiveRegion="polite" style={styles.pillText}>{speedLabel}×</Text></Pressable>
-        <Text style={styles.rowMeta}>{isDemo ? 'فایل نمونهٔ داخل برنامه' : 'پخش با کیفیت تطبیقی'}</Text>
-        {!isDemo ? <Pressable onPress={onDownload} accessibilityRole="button" accessibilityLabel="ثبت درخواست دریافت فایل" style={styles.pill}><Text style={styles.pillText}>↓ ثبت درخواست</Text></Pressable> : null}
-      </View>
-    </Card>
-    {initializing ? <InlineMessage message="در حال آماده‌سازی صدا…" /> : null}
-    {status.isBuffering ? <InlineMessage message="در حال بارگذاری صدا…" /> : null}
-    {playbackError || status.error ? <InlineMessage message={`پخش انجام نشد: ${playbackError || status.error}`} error /> : null}
-    <InlineMessage message={isDemo ? 'صدای نمونه به‌صورت مصنوعی ساخته شده است. می‌توانید مکث، جابه‌جایی، تغییر سرعت و پخش دوباره را امتحان کنید؛ پیشرفت در سرور ثبت نمی‌شود.' : 'لینک پخش موقت است؛ در صورت انقضا دوباره پخش را از صفحه قسمت آغاز کنید.'} />
-    {route.notice ? <Card style={{ marginTop: 13 }}><Text style={styles.rowMeta}>{route.notice}</Text><ActionButton label="مشاهده وضعیت فروشگاه" variant="secondary" onPress={onStore} disabled={!route.pageId} style={{ marginTop: 10 }} /></Card> : null}
-    {route.pageId ? <ActionButton label="مشاهده صفحه پادکست" variant="secondary" onPress={leavePlayer} style={{ marginTop: 16 }} /> : null}
-    <Text style={styles.footerNote}>گزینه‌های زمان‌سنج و صف پخش با سرور همگام نمی‌شوند.</Text>
+    <View style={styles.art}>{art(196)}</View>
+    <Text style={styles.title}>{route.title}</Text>
+    <Text style={styles.meta}>{subtitle}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="رفتن به نقطه‌ای از صدا" disabled={initializing || !duration}
+      onLayout={event => setTrackWidth(event.nativeEvent.layout.width)}
+      onPress={event => { if (trackWidth) void seek(duration * event.nativeEvent.locationX / trackWidth - position); }}
+      style={styles.seek}>{progress}</Pressable>
+    <View style={styles.timeRow}><Text style={styles.small}>{formatTime(position)}</Text><Text style={styles.small}>{formatTime(duration)}</Text></View>
+    <View style={styles.controls}>
+      <Pressable onPress={() => seek(-15)} accessibilityRole="button" accessibilityLabel="۱۵ ثانیه عقب" disabled={initializing} style={styles.skip}><Text style={styles.skipLabel}>−۱۵</Text></Pressable>
+      {toggle}
+      <Pressable onPress={() => seek(15)} accessibilityRole="button" accessibilityLabel="۱۵ ثانیه جلو" disabled={initializing} style={styles.skip}><Text style={styles.skipLabel}>+۱۵</Text></Pressable>
+    </View>
+    <View style={styles.extras}>
+      <Pressable onPress={() => setRate(nextSpeed)} accessibilityRole="button" accessibilityLabel={'سرعت پخش ' + speedLabel + ' برابر'} disabled={initializing} style={styles.pill}><Text accessibilityLiveRegion="polite" style={styles.pillText}>{speedLabel}×</Text></Pressable>
+      {isDemo ? <Text style={styles.small}>نمونهٔ محلی شنوک</Text> : <>
+        <Pressable accessibilityRole="button" accessibilityLabel="افزودن به فهرست" style={styles.pill} onPress={onQueue}><AppIcon name="plus" /><Text style={styles.pillText}>فهرست</Text></Pressable>
+        <Pressable onPress={onDownload} accessibilityRole="button" accessibilityLabel="ثبت درخواست دریافت فایل" style={styles.pill}><AppIcon name="download" /><Text style={styles.pillText}>درخواست دریافت</Text></Pressable>
+      </>}
+    </View>
+    {error ? <InlineMessage message={error} error /> : initializing || status.isBuffering ? <InlineMessage message="در حال آماده‌سازی صدا…" /> : null}
+    {route.notice ? <InlineMessage message={route.notice} /> : null}
+    {route.storePath && route.pageId ? <ActionButton label="مشاهده وضعیت فروشگاه" variant="secondary" onPress={onStore} /> : null}
   </ScrollView>;
 }
-
-function persianNumber(value: number | string): string {
-  return String(value).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+function persianNumber(value: string) {
+  return value.replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 }
-
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '۰:۰۰';
-  const total = Math.floor(seconds);
-  const mins = Math.floor(total / 60);
-  const secs = `${total % 60}`.padStart(2, '0');
-  return persianNumber(`${mins}:${secs}`);
+function formatTime(seconds: number) {
+  const total = Number.isFinite(seconds) ? Math.floor(Math.max(0, seconds)) : 0;
+  return persianNumber(Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0'));
 }
-
+const c = theme.colors;
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: theme.colors.background },
-  playerPage: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 13, paddingBottom: 30, alignItems: 'stretch' },
-  playerArtwork: { height: 300, borderRadius: 30, backgroundColor: theme.colors.tealDeep, alignItems: 'center', justifyContent: 'center', marginVertical: 18 },
-  playerWave: { color: theme.colors.tealTint, fontFamily: theme.fontBold, fontSize: 45 },
-  playerOverline: { color: theme.colors.coralDeep, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 22, textAlign: 'center' },
-  playerTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 24, lineHeight: 38, textAlign: 'center', marginTop: 8 },
-  playerMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 23, textAlign: 'center', marginTop: 6, marginBottom: 16 },
-  playerCard: { padding: 17, borderColor: theme.colors.teal, borderTopWidth: 3 },
-  timeline: { width: '100%', height: 5, backgroundColor: theme.colors.tealTint, borderRadius: 3, overflow: 'hidden' },
-  timelineFill: { height: '100%', backgroundColor: theme.colors.coralDeep, borderRadius: 3 },
-  timeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 },
-  playerControls: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 27, marginTop: 17 },
-  playButton: { width: 68, height: 68, borderRadius: 24, backgroundColor: theme.colors.coralDeep, alignItems: 'center', justifyContent: 'center' },
-  playGlyph: { color: theme.colors.white, fontFamily: theme.fontBold, fontSize: 27 },
-  skip: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.tealTint, borderRadius: 16 },
-  skipText: { color: theme.colors.tealDeep, fontFamily: theme.fontBold },
-  playerExtras: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginTop: 19 },
-  pill: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 14, backgroundColor: theme.colors.tealTint },
-  pillText: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 22 },
-  footerNote: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 11, textAlign: 'center', lineHeight: 20, marginTop: 16 },
-  rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', lineHeight: 23 },
+  scroll: { flex: 1 },
+  playerPage: { paddingHorizontal: 20, paddingTop: 15, paddingBottom: 28 },
+  strip: { backgroundColor: c.surfaceRaised, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 14, paddingTop: 11, gap: 9, boxShadow: '0 -6px 16px #10131855' },
+  miniRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
+  miniCopy: { flexDirection: 'row-reverse', alignItems: 'center', flex: 1, gap: 10, minHeight: 44, minWidth: 44 },
+  miniTitle: { color: c.white, textAlign: 'right', fontFamily: theme.fontBold, fontSize: 13, lineHeight: 22 },
+  copy: { flex: 1, minWidth: 0 },
+  miniAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  art: { alignSelf: 'center', borderRadius: 32, marginVertical: 25, ...theme.elevation.lg },
+  title: { color: c.ink, fontFamily: theme.fontBold, fontSize: 20, lineHeight: 32, textAlign: 'right', marginTop: 10 },
+  meta: { color: c.muted, fontFamily: theme.fontRegular, fontSize: 14, lineHeight: 24, textAlign: 'right', marginTop: 3 },
+  small: { color: c.muted, fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 21, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  seek: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  timeline: { height: 4, borderRadius: 4, backgroundColor: '#191D22', pointerEvents: 'none' },
+  fill: { height: 4, backgroundColor: c.accent, borderRadius: 4 },
+  thumb: { position: 'absolute', top: -4, marginLeft: -6, height: 12, width: 12, backgroundColor: c.accent, borderRadius: 6, boxShadow: '0 0 8px #26ABF77D' },
+  timeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -7 },
+  controls: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30, marginTop: 23 },
+  playButton: { width: 70, height: 70, borderRadius: 35, backgroundColor: c.surfaceRaised, alignItems: 'center', justifyContent: 'center', ...theme.elevation.lg },
+  skip: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center', backgroundColor: c.surfaceSoft, borderRadius: 24, ...theme.elevation.sm },
+  skipLabel: { color: c.ink, fontSize: 15, fontFamily: theme.fontBold, writingDirection: 'ltr' },
+  extras: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginVertical: 28 },
+  pill: { minWidth: 48, minHeight: 44, flexDirection: 'row-reverse', gap: 5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, backgroundColor: c.surface, borderRadius: 24, ...theme.elevation.sm },
+  pillText: { color: c.ink, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 22 },
 });

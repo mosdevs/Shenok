@@ -70,7 +70,7 @@ test('خطای دریافت جزئیات فهرست پایان بارگذاری 
   let calls = 0;
   const { PlaylistScreen } = loadTS('src/screens/PlaylistScreen.tsx', {
     react: hooks.React, 'react-native': native, '../components/ui': ui,
-    '../content/editorial': { persianNumber: String },
+    '../content/format': { persianNumber: String },
     '../api/client': { api: { getPlaylist: async () => {
       if (++calls === 1) throw new Error('دریافت ممکن نیست');
       return { id: 'list', name: 'مسیر آرام', voices: ['voice'] };
@@ -87,5 +87,32 @@ test('خطای دریافت جزئیات فهرست پایان بارگذاری 
   assert.equal(state(tree).error, '');
   assert.equal(state(tree).loading, false);
   assert.ok(findAll(tree, (node) => node.props?.accessibilityLabel === 'پخش قسمت 1').length);
+  hooks.cleanup();
+});
+
+test('ویرایش فهرست پس از انصراف کنار گذاشته می‌شود و پس از قطع ارتباط قابل تکرار است', async () => {
+  const hooks = createHooks();
+  const writes = [];
+  const { PlaylistScreen } = loadTS('src/screens/PlaylistScreen.tsx', {
+    react: hooks.React, 'react-native': native, '../components/ui': ui,
+    '../api/client': { api: {
+      getPlaylist: async id => ({ id, name: 'فهرست من', voices: ['a', 'b', 'c'] }),
+      replacePlaylistVoices: async (id, voices) => { writes.push({id, voices}); if (writes.length === 1) throw new Error('قطع ارتباط'); },
+    }, messageFor: e => e.message },
+  });
+  const render = () => hooks.render(PlaylistScreen, { playlistId: 'list', titles: {a: 'یک', b: 'دو', c: 'سه'}, onPlay() {}, onBack() {} });
+  const edit = () => findAll(render(), n => n.props.action === 'ویرایش قسمت‌ها')[0].props.onAction();
+  const press = label => findAll(render(), n => n.props.accessibilityLabel === label || n.props.label === label)[0].props.onPress();
+  const names = () => findAll(render(), n => n.props.accessibilityLabel?.startsWith('پخش ')).map(n => n.props.accessibilityLabel);
+  render(); hooks.flushEffects(); await tick();
+  edit(); press('حذف دو از فهرست'); press('انصراف');
+  assert.equal(writes.length, 0);
+  assert.deepEqual(names(), ['پخش یک', 'پخش دو', 'پخش سه']);
+  edit(); press('انتقال دو به بالا'); press('حذف سه از فهرست');
+  await press('ذخیره تغییرات');
+  assert.ok(findAll(render(), n => n.props.message === 'قطع ارتباط').length);
+  await press('ذخیره تغییرات');
+  assert.deepEqual(writes, [{id: 'list', voices: ['b', 'a']}, {id: 'list', voices: ['b', 'a']}]);
+  assert.deepEqual(names(), ['پخش دو', 'پخش یک']);
   hooks.cleanup();
 });

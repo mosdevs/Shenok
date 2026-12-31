@@ -1,12 +1,7 @@
-// AstryxDesign — design system for Shenok mobile.
-// Shared tokens preserve the warm Stitch-inspired identity while keeping
-// screens, components and sheets visually consistent.
-//
-// Layout note: Shenok is a Persian (RTL) app. Row layouts use 'row-reverse'
-// and text uses textAlign: 'right' unless a field explicitly opts out.
+// ابعاد بر اساس فریم‌های ۳۶۰ پیکسلی فیگما با کنتراست مناسب متن فارسی.
 export const astryxDesign = {
   name: 'AstryxDesign',
-  version: '1.1.0',
+  version: '2.0.0',
   direction: 'rtl' as const,
 
   fonts: {
@@ -14,41 +9,29 @@ export const astryxDesign = {
     bold: 'VazirmatnBold',
   } as const,
 
-  // Warm paper, deep teal and terracotta keep text and actions distinct.
   colors: {
-    // Surface
-    background: '#F5F1EA', // app canvas / sheet backgrounds
-    surface: '#FFFFFF', // cards, inputs, dock
-    surfaceSoft: '#EDE8DE', // secondary surfaces, disabled/quiet states
-    surfaceRaised: '#DFE6E1', // elevated containers
-
-    // Ink
-    ink: '#192F31', // primary text
-    inkSoft: '#405553', // secondary text
-    muted: '#52625A', // readable on both warm and cool tinted surfaces
-
-    // Lines
-    line: '#D6D0C5', // neutral hairlines and borders; errors use the semantic color
-
-    // Brand
-    coral: '#C74325', // accessible with white labels
-    coralDeep: '#A3321D', // primary emphasis
-    coralTint: '#F8DBCD', // primary soft background
-    onPrimary: '#FFFFFF', // text/icon on coral
-
-    teal: '#205A61', // secondary brand
-    tealDeep: '#123F46', // secondary emphasis
-    tealTint: '#D9EDE9', // secondary soft background
-    onTeal: '#FFFFFF', // text/icon on teal
-
-    error: '#BA1A1A', // destructive text and icons
-    errorTint: '#FFF0EB', // error soft background
-
+    canvas: '#16171B',
+    background: '#23262B',
+    surface: '#282C30',
+    surfaceSoft: '#1F2226',
+    surfaceRaised: '#353A40',
+    ink: '#FAFBFF',
+    inkSoft: '#DBE0E7',
+    muted: '#B6BEC8',
+    line: '#3B4149',
+    accent: '#26ABF7',
+    link: '#75CEFF',
+    accentTint: '#193A50',
+    onPrimary: '#071923',
+    secondary: '#8CDAF6',
+    heading: '#FFFFFF',
+    panel: '#2D3239',
+    onTeal: '#101820',
+    error: '#FF9FAE',
+    errorTint: '#48252F',
     white: '#FFFFFF',
-
-    // Overlay
-    overlayBackdrop: '#251E195C', // modal backdrop
-    overlayScrim: 'rgba(23, 36, 38, 0.28)', // image overlay shade
+    overlayBackdrop: '#07090CCE',
+    overlayScrim: '#080B1080',
   } as const,
 
   // Border radius
@@ -56,7 +39,7 @@ export const astryxDesign = {
     xs: 8,
     sm: 12,
     md: 16,
-    card: 22,
+    card: 24,
     panel: 28,
     pill: 999,
   } as const,
@@ -68,7 +51,7 @@ export const astryxDesign = {
     md: 16,
     lg: 24,
     xl: 32,
-    page: 20, // default horizontal page padding
+    page: 16, // default horizontal page padding
   } as const,
 
   // Typography scale (font sizes in px; line heights are unitless ratios)
@@ -95,27 +78,9 @@ export const astryxDesign = {
   // Elevation presets
   elevation: {
     none: {},
-    sm: {
-      shadowColor: '#462314',
-      shadowOpacity: 0.04,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 1,
-    },
-    md: {
-      shadowColor: '#462314',
-      shadowOpacity: 0.06,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 2,
-    },
-    lg: {
-      shadowColor: '#462314',
-      shadowOpacity: 0.09,
-      shadowRadius: 22,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 8,
-    },
+    sm: { boxShadow: '3px 4px 9px #0B0D115C, -3px -3px 8px #59646F33' },
+    md: { boxShadow: '6px 7px 15px #0B0D1170, -5px -5px 14px #59646F38' },
+    lg: { boxShadow: '9px 11px 22px #090B1080, -7px -7px 20px #59646F45' },
   } as const,
 
   // Motion
@@ -130,7 +95,7 @@ export const astryxDesign = {
   // Layout constants
   layout: {
     maxContentWidth: 680, // centered content max width
-    dockHeight: 76,
+    dockHeight: 64,
     headerHeight: 67,
     sheetMaxHeight: '86%',
     sheetRadius: 30,

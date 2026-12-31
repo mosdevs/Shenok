@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, messageFor } from '../api/client';
 import type { UserBadge, UserListeningStats, UserProfile, WeeklyListeningGoal } from '../api/types';
 import { ActionButton, AsyncState, Avatar, Badge, Card, EmptyNotice, Field, InlineMessage, ListItem, ScreenHeader, SectionTitle, StatTile } from '../components/ui';
-import { persianNumber } from '../content/editorial';
+import { persianNumber, validWebUrl } from '../content/format';
 import { theme } from '../theme';
 
 type ProfileScreenProps = {
@@ -38,9 +38,11 @@ function profileDate(value: string) {
 }
 
 export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: ProfileScreenProps) {
+  const [failedAvatar, setFailedAvatar] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(profile?.username || '');
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
+  const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl || '');
   const [bio, setBio] = useState(profile?.bio || '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -54,6 +56,7 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
   useEffect(() => {
     setUsername(profile?.username || '');
     setDisplayName(profile?.displayName || '');
+    setAvatarUrl(profile?.avatarUrl || '');
     setBio(profile?.bio || '');
   }, [profile]);
 
@@ -71,13 +74,16 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
 
   const saveProfile = useCallback(async () => {
     setSaveError('');
+    if (!/^[a-z0-9_]{3,30}$/i.test(username.trim())) { setSaveError('نام کاربری باید ۳ تا ۳۰ حرف انگلیسی، عدد یا زیرخط باشد.'); return; }
+    if (!displayName.trim()) { setSaveError('نام نمایشی را وارد کنید.'); return; }
+    if (avatarUrl.trim() && !validWebUrl(avatarUrl.trim())) { setSaveError('نشانی کامل تصویر را وارد کنید.'); return; }
     setSaving(true);
     try {
-      const updated = await api.updateMe({ username: username.trim(), displayName: displayName.trim(), bio });
+      const updated = await api.updateMe({ username: username.trim(), displayName: displayName.trim(), avatarUrl: avatarUrl.trim() || null, bio: bio.trim() });
       onUpdated(updated); setEditing(false);
     } catch (e) { setSaveError(messageFor(e)); }
     finally { setSaving(false); }
-  }, [username, displayName, bio, onUpdated]);
+  }, [username, displayName, bio, onUpdated, avatarUrl]);
 
   const initials = (profile?.displayName || 'ش').slice(0, 1);
   const formatTime = (seconds: number) => {
@@ -94,16 +100,17 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
   return <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
     <ScreenHeader title="پروفایل کاربری" action="تنظیمات" onAction={onSettings} />
     <Card style={styles.profileCard}>
-      <Avatar initials={initials} size={84} color={theme.colors.coralDeep} textSize={34} />
+      {profile?.avatarUrl && failedAvatar !== profile.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={styles.photo} onError={() => setFailedAvatar(profile.avatarUrl ?? '')} /> : <Avatar initials={initials} size={72} color={theme.colors.accent} textSize={30} />}
       <Text style={styles.profileName}>{profile?.displayName || 'شنونده شنوک'}</Text>
       <Text style={styles.profileHandle}>@{profile?.username || '—'}</Text>
       <Text style={styles.profileBio}>{profile?.bio || 'به دنیای روایت‌های شنیدنی خوش آمدید.'}</Text>
       <ActionButton label={editing ? 'بستن ویرایش' : 'ویرایش پروفایل'} variant="secondary" onPress={() => { setSaveError(''); setEditing(!editing); }} style={{ marginTop: 12 }} />
     </Card>
     {editing ? <Card style={{ marginTop: 14 }}>
-      <Field label="نام کاربری" value={username} onChangeText={setUsername} />
-      <Field label="نام نمایشی" value={displayName} onChangeText={setDisplayName} />
-      <Field label="درباره من" value={bio} onChangeText={setBio} multiline />
+      <Field label="نام کاربری" value={username} onChangeText={setUsername} maxLength={30} rightToLeft={false} />
+      <Field label="نام نمایشی" value={displayName} onChangeText={setDisplayName} maxLength={50} />
+      <Field label="نشانی تصویر پروفایل" value={avatarUrl} onChangeText={setAvatarUrl} rightToLeft={false} keyboardType="url" maxLength={2048} />
+      <Field label="درباره من" value={bio} onChangeText={setBio} maxLength={500} multiline />
       {saveError ? <InlineMessage message={saveError} error /> : null}
       <ActionButton label={saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'} onPress={saveProfile} disabled={saving} />
     </Card> : null}
@@ -111,9 +118,9 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
       <SectionTitle title="آمار شنیدن" />
       {stats ? <>
         <View style={styles.statRow}>
-          <StatTile label="پخش‌های ثبت‌شده" value={persianNumber(stats.totalPlays)} />
-          <StatTile label="زمان شنیدنی" value={formatTime(stats.totalListeningSeconds)} subtitle="از آغاز حساب کاربری" />
-          <StatTile label="تکمیل‌شده‌ها" value={persianNumber(stats.completedVoices)} subtitle="قسمت‌ها و صفحات به پایان رسیده" />
+          <StatTile label="دفعات پخش" value={persianNumber(stats.totalPlays)} />
+          <StatTile label="زمان شنیدن" value={formatTime(stats.totalListeningSeconds)} />
+          <StatTile label="کامل شنیده" value={persianNumber(stats.completedVoices)} />
         </View>
         {stats.lastPlayedAt ? <Text style={styles.lastPlayed}>آخرین شنیدن: {profileDate(stats.lastPlayedAt)}</Text> : null}
       </> : null}
@@ -122,8 +129,8 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
         const copy = badgeCopy(badge);
         const percentage = badge.target > 0 ? Math.min(100, Math.max(0, Math.round((badge.progress / badge.target) * 100))) : 0;
         return <ListItem key={badge.badgeId} style={styles.badgeRow} accessibilityLabel={copy.name}>
-          <Badge color={badge.isEarned ? theme.colors.teal : theme.colors.coralTint}
-            textColor={badge.isEarned ? theme.colors.onTeal : theme.colors.coralDeep}>
+          <Badge color={badge.isEarned ? theme.colors.secondary : theme.colors.accentTint}
+            textColor={badge.isEarned ? theme.colors.onTeal : theme.colors.link}>
             {badge.isEarned ? 'دریافت شده' : `${persianNumber(percentage)}٪`}
           </Badge>
           <View style={styles.badgeTexts}>
@@ -137,7 +144,7 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
       {goal ? <Card style={styles.goalCard}>
         <Text style={styles.goalTitle}>هفتهٔ {profileDate(goal.weekStart)}</Text>
         <Text style={styles.goalProgress}>{persianNumber(goal.listenedSeconds)} از {persianNumber(goal.targetSeconds)} ثانیه</Text>
-        {goal.isMet ? <Badge color={theme.colors.teal} textColor={theme.colors.onTeal} style={styles.goalBadge}>هدف این هفته تکمیل شد</Badge>
+        {goal.isMet ? <Badge color={theme.colors.secondary} textColor={theme.colors.onTeal} style={styles.goalBadge}>هدف این هفته تکمیل شد</Badge>
           : <Text style={styles.goalRemaining}>باقی‌مانده: {persianNumber(Math.max(0, goal.targetSeconds - goal.listenedSeconds))} ثانیه تا پایان هفته</Text>}
       </Card> : null}
       {canCreate ? <Card style={{ marginTop: 12 }}><Text style={styles.rowTitle}>ابزار سازنده</Text><Text style={styles.rowMeta}>ایجاد صفحه و بارگذاری صوت</Text><ActionButton label="ورود به استودیو سازنده" variant="secondary" onPress={onCreator} style={{ marginTop: 12 }} /></Card> : null}
@@ -146,24 +153,25 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: theme.colors.background },
-  pagePad: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 26 },
-  profileCard: { alignItems: 'center', paddingVertical: 26, backgroundColor: theme.colors.tealDeep, borderColor: theme.colors.tealDeep },
-  profileName: { color: theme.colors.onTeal, fontFamily: theme.fontBold, fontSize: 22, lineHeight: 36, textAlign: 'center', marginTop: 13 },
-  profileHandle: { color: theme.colors.tealTint, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 23, writingDirection: 'ltr', marginTop: 4 },
-  profileBio: { color: theme.colors.onTeal, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 23, marginTop: 9 },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
+  pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
+  photo: { width: 72, height: 72, borderRadius: 36 },
+  profileCard: { alignItems: 'center', paddingVertical: 20, backgroundColor: theme.colors.surface },
+  profileName: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 22, lineHeight: 36, textAlign: 'center', marginTop: 13 },
+  profileHandle: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 23, writingDirection: 'ltr', marginTop: 4 },
+  profileBio: { color: theme.colors.ink, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 23, marginTop: 9 },
   rowTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'right' },
   rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', lineHeight: 23 },
-  statRow: { flexDirection: 'row-reverse', gap: 10, flexWrap: 'wrap', marginTop: 18 },
+  statRow: { flexDirection: 'row-reverse', gap: 10, marginTop: 0 },
   lastPlayed: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22, textAlign: 'right', marginTop: 10 },
-  badgeRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 10, borderRightWidth: 3, borderRightColor: theme.colors.teal },
+  badgeRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 14, padding: 16, borderRadius: 26 },
   badgeTexts: { flex: 1, minWidth: 0 },
   badgeName: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 14, lineHeight: 25, textAlign: 'right' },
   badgeDescription: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', lineHeight: 22, marginTop: 3 },
-  badgeProgress: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 22, textAlign: 'right', marginTop: 4 },
-  goalCard: { marginTop: 14, backgroundColor: theme.colors.tealTint, borderColor: theme.colors.teal },
-  goalTitle: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'right' },
-  goalProgress: { color: theme.colors.tealDeep, fontFamily: theme.fontBold, fontSize: 16, lineHeight: 28, textAlign: 'right', marginTop: 6 },
+  badgeProgress: { color: theme.colors.heading, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 22, textAlign: 'right', marginTop: 4 },
+  goalCard: { marginTop: 14, backgroundColor: theme.colors.surface },
+  goalTitle: { color: theme.colors.heading, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'right' },
+  goalProgress: { color: theme.colors.heading, fontFamily: theme.fontBold, fontSize: 16, lineHeight: 28, textAlign: 'right', marginTop: 6 },
   goalBadge: { alignSelf: 'flex-start', marginTop: 8 },
-  goalRemaining: { color: theme.colors.tealDeep, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', marginTop: 6, lineHeight: 23 },
+  goalRemaining: { color: theme.colors.heading, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', marginTop: 6, lineHeight: 23 },
 });
