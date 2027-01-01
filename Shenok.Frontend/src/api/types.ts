@@ -85,6 +85,7 @@ export type ScanResult = {
 };
 
 export type Favorite = { pageId: string; createdAt: string };
+export type VoiceLike = { voiceId: string; createdAt: string };
 export type PlaylistSummary = { id: string; name: string; voiceCount: number };
 export type PlaylistVoice = { id: string; title: string };
 // The Gateway returns playlist voices as a list of voice id strings (not voice

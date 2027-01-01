@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, messageFor } from '../api/client';
 import { ActionButton, BrandMark, Card, Field, InlineMessage } from '../components/ui';
@@ -22,6 +22,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
   const [otpContact, setOtpContact] = useState<OtpContact>({ email: null, phoneNumber: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const pending = useRef(false);
   const identifier = identifierType === 'email' ? email.trim() : normalizeDigits(phone.trim());
 
   const emailOnlyPasswordRequired = useMemo(() => Boolean(email.trim()) && !phone.trim(), [email, phone]);
@@ -31,6 +32,8 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
   }
 
   async function submitLogin() {
+    if (pending.current) return;
+    pending.current = true;
     setError('');
     setBusy(true);
     try {
@@ -40,10 +43,12 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
         password,
       });
       await acceptTokens(tokens);
-    } catch (e) { setError(messageFor(e)); } finally { setBusy(false); }
+    } catch (e) { setError(messageFor(e)); } finally { pending.current = false; setBusy(false); }
   }
 
   async function submitRegister() {
+    if (pending.current) return;
+    pending.current = true;
     setError('');
     setBusy(true);
     try {
@@ -64,10 +69,12 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
       setOtpPurpose('register');
       setMode('otp');
       setError('کد تایید برای روش ارتباطی ثبت‌شده ارسال شد.');
-    } catch (e) { setError(messageFor(e)); } finally { setBusy(false); }
+    } catch (e) { setError(messageFor(e)); } finally { pending.current = false; setBusy(false); }
   }
 
   async function requestLoginCode() {
+    if (pending.current) return;
+    pending.current = true;
     setError('');
     setBusy(true);
     try {
@@ -83,10 +90,12 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
       setOtpPurpose('login');
       setMode('otp');
       setError('کد یک‌بارمصرف ارسال شد.');
-    } catch (e) { setError(messageFor(e)); } finally { setBusy(false); }
+    } catch (e) { setError(messageFor(e)); } finally { pending.current = false; setBusy(false); }
   }
 
   async function confirmCode() {
+    if (pending.current) return;
+    pending.current = true;
     setError('');
     setBusy(true);
     try {
@@ -96,10 +105,11 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
         purpose: otpPurpose,
       });
       await acceptTokens(tokens);
-    } catch (e) { setError(messageFor(e)); } finally { setBusy(false); }
+    } catch (e) { setError(messageFor(e)); } finally { pending.current = false; setBusy(false); }
   }
 
   function changeMode(next: AuthMode) {
+    if (pending.current) return;
     setError(''); setMode(next); setCode('');
   }
 
@@ -140,7 +150,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (tokens: Auth
         </>}
         {error ? <InlineMessage message={error} error={!error.includes('ارسال') && !error.includes('ثبت‌شده')} /> : null}
       </Card>
-      <Text style={styles.legal}>با ادامه، شرایط استفاده از شنوک را می‌پذیرید.</Text>
+      <Text style={styles.legal}>شنوک؛ جایی برای کشف و شنیدن روایت‌ها</Text>
     </ScrollView>
   </KeyboardAvoidingView>;
 }
@@ -150,17 +160,17 @@ function normalizeDigits(value: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: 'transparent' },
+  root: { flex: 1, backgroundColor: theme.colors.background },
   content: { flexGrow: 1, paddingHorizontal: theme.spacing.page, paddingVertical: 22, justifyContent: 'center' },
   header: { width: '100%', maxWidth: 460, alignSelf: 'center', alignItems: 'center', marginBottom: 22, paddingHorizontal: 8 },
   title: { fontFamily: theme.fontBold, color: theme.colors.heading, fontSize: 25, lineHeight: 40, textAlign: 'center', marginTop: 14 },
-  subtitle: { fontFamily: theme.fontRegular, color: theme.colors.heading, fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 24 },
-  form: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: 20, borderRadius: 30 },
+  subtitle: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 24 },
+  form: { width: '100%', maxWidth: 460, alignSelf: 'center', paddingVertical: 20, paddingHorizontal: 8, borderRadius: 0, borderWidth: 0, backgroundColor: 'transparent' },
   formTitle: { fontFamily: theme.fontBold, color: theme.colors.ink, fontSize: 17, lineHeight: 28, textAlign: 'right', marginBottom: 8 },
   hint: { fontFamily: theme.fontRegular, color: theme.colors.muted, fontSize: 12, lineHeight: 22, textAlign: 'right', marginBottom: 16 },
-  toggleRow: { flexDirection: 'row-reverse', backgroundColor: theme.colors.surfaceSoft, borderRadius: 26, padding: 4, marginBottom: 20, gap: 4 },
+  toggleRow: { flexDirection: 'row-reverse', borderRadius: 26, padding: 4, marginBottom: 20, gap: 8 },
   toggleButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: 'transparent' },
-  toggleButtonActive: { backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.line, ...theme.elevation.sm },
+  toggleButtonActive: { backgroundColor: theme.colors.surfaceSoft, borderColor: theme.colors.inkSoft },
   toggle: { fontFamily: theme.fontBold, textAlign: 'center', paddingVertical: 8, color: theme.colors.muted, fontSize: 14, lineHeight: 24 },
   toggleActive: { color: theme.colors.link },
   togglePressed: { opacity: 0.8 },

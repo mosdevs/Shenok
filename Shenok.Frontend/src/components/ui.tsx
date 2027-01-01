@@ -38,7 +38,7 @@ export function PageArt({ cover, title, size = 78, radius, source }: {
   cover?: string | null; title?: string; size?: number; radius?: number; source?: import('react-native').ImageSourcePropType;
 }) {
   const [failed, setFailed] = useState<string>();
-  const style = { width: size, height: size, borderRadius: radius ?? Math.round(size * 0.23) };
+  const style = { width: size, height: size, borderRadius: radius ?? 6 };
   const seed = Array.from(title || 'شنوک').reduce((n, char) => n + char.charCodeAt(0), 0);
   const pairs = [['#4974A2', '#102C41'], ['#9A5868', '#422533'], ['#467D79', '#153431'], ['#946744', '#382132']] as const;
   const image = source ?? (cover && failed !== cover ? { uri: cover } : null);
@@ -54,11 +54,11 @@ export function RoundAction({ icon, label, onPress, selected, disabled }: {
   return <Pressable accessibilityLabel={label} accessibilityRole="button" disabled={disabled}
     accessibilityState={{ selected, disabled }} onPress={onPress}
     style={({ pressed }) => [styles.round, (pressed || disabled) && styles.pressed]}>
-    <LinearGradient colors={['#30353A', '#1C1F22']} style={styles.roundFace}>
+    <View style={styles.roundFace}>
       <View style={icon === 'arrow-left' && { transform: [{ scaleX: -1 }] }}>
         <AppIcon name={icon} size={21} color={selected ? theme.colors.link : theme.colors.white} filled={selected && icon === 'heart'} />
       </View>
-    </LinearGradient>
+    </View>
   </Pressable>;
 }
 
@@ -317,8 +317,8 @@ export function pagePad(extra?: ViewStyle): StyleProp<ViewStyle> {
 const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandIcon: { width: 38, height: 38, borderRadius: theme.radius.sm, backgroundColor: theme.colors.accent, alignItems: 'center', justifyContent: 'center' },
-  round: { width: 44, height: 44, borderRadius: 22, ...theme.elevation.sm },
-  roundFace: { flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.line },
+  round: { width: 44, height: 44, borderRadius: 22 },
+  roundFace: { flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
   brandText: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 23 },
   brandTextCompact: { fontSize: 18 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   art: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 52, paddingVertical: 12, paddingHorizontal: 18, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   button_primary: { backgroundColor: theme.colors.accent, ...theme.elevation.sm },
-  button_secondary: { backgroundColor: theme.colors.surfaceRaised, ...theme.elevation.sm },
+  button_secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.colors.line },
   button_quiet: { backgroundColor: theme.colors.surfaceSoft },
   button_destructive: { backgroundColor: theme.colors.error },
   buttonText: { color: theme.colors.onPrimary, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'center' },
@@ -336,14 +336,14 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   iconButton: { minWidth: 44, minHeight: 44, paddingHorizontal: 10, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center' },
   iconText: { color: theme.colors.heading, fontFamily: theme.fontBold, fontSize: 14 },
-  search: { paddingRight: 48, paddingLeft: 44, borderRadius: 30 },
+  search: { paddingRight: 48, paddingLeft: 44, borderRadius: 6 },
   searchIcon: { position: 'absolute', zIndex: 1, right: 15, top: 15 },
   clear: { position: 'absolute', left: 4, top: 4, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   fieldWrap: { marginBottom: 18 },
   fieldWrapError: { marginBottom: 18 },
   fieldLabel: { color: theme.colors.inkSoft, fontFamily: theme.fontBold, fontSize: 13, lineHeight: 23, marginBottom: 7, textAlign: 'right' },
   fieldLabelError: { color: theme.colors.error },
-  input: { minHeight: 52, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: theme.colors.surfaceSoft, boxShadow: 'inset 3px 4px 8px #00000042, inset -2px -2px 6px #626A7426', borderWidth: 1, borderColor: theme.colors.line, color: theme.colors.ink, fontFamily: theme.fontRegular, fontSize: 16, lineHeight: 26 },
+  input: { minHeight: 52, borderRadius: 6, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: theme.colors.surfaceSoft, borderWidth: 1, borderColor: theme.colors.line, color: theme.colors.ink, fontFamily: theme.fontRegular, fontSize: 16, lineHeight: 26 },
   inputFocused: { borderColor: theme.colors.accent },
   inputError: { borderColor: theme.colors.error },
   inputReadonly: { backgroundColor: theme.colors.surfaceSoft, color: theme.colors.muted },

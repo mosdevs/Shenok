@@ -1,7 +1,7 @@
-// ابعاد بر اساس فریم‌های ۳۶۰ پیکسلی فیگما با کنتراست مناسب متن فارسی.
+// رنگ‌ها و تناسب‌ها از طرح Spotify Podcasts و تایپوگرافی فارسی وزیرمتن.
 export const astryxDesign = {
-  name: 'AstryxDesign',
-  version: '2.0.0',
+  name: 'ShenokPodcasts',
+  version: '3.0.0',
   direction: 'rtl' as const,
 
   fonts: {
@@ -10,37 +10,37 @@ export const astryxDesign = {
   } as const,
 
   colors: {
-    canvas: '#16171B',
-    background: '#23262B',
-    surface: '#282C30',
-    surfaceSoft: '#1F2226',
-    surfaceRaised: '#353A40',
-    ink: '#FAFBFF',
-    inkSoft: '#DBE0E7',
-    muted: '#B6BEC8',
-    line: '#3B4149',
-    accent: '#26ABF7',
-    link: '#75CEFF',
-    accentTint: '#193A50',
-    onPrimary: '#071923',
-    secondary: '#8CDAF6',
+    canvas: '#121212',
+    background: '#121212',
+    surface: '#181818',
+    surfaceSoft: '#242424',
+    surfaceRaised: '#2A2A2A',
+    ink: '#FFFFFF',
+    inkSoft: '#E8E8E8',
+    muted: '#A7A7A7',
+    line: '#303030',
+    accent: '#1ED760',
+    link: '#1ED760',
+    accentTint: '#163B24',
+    onPrimary: '#07140B',
+    secondary: '#B3B3B3',
     heading: '#FFFFFF',
-    panel: '#2D3239',
-    onTeal: '#101820',
+    panel: '#202020',
+    onTeal: '#07140B',
     error: '#FF9FAE',
     errorTint: '#48252F',
     white: '#FFFFFF',
-    overlayBackdrop: '#07090CCE',
-    overlayScrim: '#080B1080',
+    overlayBackdrop: '#000000CC',
+    overlayScrim: '#00000080',
   } as const,
 
   // Border radius
   radius: {
-    xs: 8,
-    sm: 12,
-    md: 16,
-    card: 24,
-    panel: 28,
+    xs: 4,
+    sm: 6,
+    md: 8,
+    card: 8,
+    panel: 12,
     pill: 999,
   } as const,
 
@@ -78,9 +78,9 @@ export const astryxDesign = {
   // Elevation presets
   elevation: {
     none: {},
-    sm: { boxShadow: '3px 4px 9px #0B0D115C, -3px -3px 8px #59646F33' },
-    md: { boxShadow: '6px 7px 15px #0B0D1170, -5px -5px 14px #59646F38' },
-    lg: { boxShadow: '9px 11px 22px #090B1080, -7px -7px 20px #59646F45' },
+    sm: {},
+    md: {},
+    lg: {},
   } as const,
 
   // Motion
@@ -95,7 +95,7 @@ export const astryxDesign = {
   // Layout constants
   layout: {
     maxContentWidth: 680, // centered content max width
-    dockHeight: 64,
+    dockHeight: 76,
     headerHeight: 67,
     sheetMaxHeight: '86%',
     sheetRadius: 30,

@@ -51,6 +51,9 @@ public sealed class EngagementApiSurfaceTests
         "GET /favorites",
         "POST /favorites",
         "DELETE /favorites/{pageId:guid}",
+        "GET /voice-likes",
+        "POST /voices/{voiceId:guid}/like",
+        "DELETE /voices/{voiceId:guid}/like",
         "GET /playlists",
         "POST /playlists",
         "GET /playlists/{playlistId:guid}",
@@ -140,6 +143,7 @@ public sealed class EngagementApiSurfaceTests
         services.AddSingleton<IListeningRecordRepository>(new MemoryListening(memory));
         services.AddSingleton<IPlaySessionRepository>(new MemorySessions(memory));
         services.AddSingleton<IFavoriteRepository>(new MemoryFavorites(memory));
+        services.AddSingleton<IVoiceLikeRepository, MemoryVoiceLikes>();
         services.AddSingleton<IPlaylistRepository>(new MemoryPlaylists(memory));
         services.AddSingleton<IDownloadRepository>(new MemoryDownloads(memory));
         services.AddSingleton<IStoreRepository>(new MemoryStore(memory));

@@ -266,6 +266,54 @@ test('an expired request aborts its fetch, reports a timeout, and releases its t
   assert.equal(timers.pending.size, 0);
 });
 
+test('leaving a scan aborts its upload without converting cancellation to a timeout', async () => {
+  const timers = fakeTimers();
+  const controller = new AbortController();
+  const reason = new DOMException('Scan screen closed', 'AbortError');
+  let start;
+  const started = new Promise(resolve => { start = resolve; });
+  const { client, calls } = harness({ timers, responses: [(_url, options) => new Promise((_resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+    start();
+  })] });
+  const request = client.api.scan('cancelled-scan', { uri: 'file:///scan.png', name: 'scan.png', type: 'image/png' }, controller.signal);
+  const cancelled = assert.rejects(request, error => error === reason);
+  await started;
+  controller.abort(reason);
+  await cancelled;
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith('/scans'));
+  assert.equal(calls[0].options.signal.aborted, true);
+  assert.equal(timers.pending.size, 0);
+});
+
+test('web scan cancellation stops reading the image before an upload is sent', async () => {
+  const controller = new AbortController();
+  const reason = new DOMException('Scan screen closed', 'AbortError');
+  let start;
+  const started = new Promise(resolve => { start = resolve; });
+  const { client, calls } = harness({ platform: 'web', responses: [(_url, options) => new Promise((_resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+    start();
+  })] });
+  const request = client.api.scan('cancelled-scan', { uri: 'blob:scan', name: 'scan.png', type: 'image/png' }, controller.signal);
+  const cancelled = assert.rejects(request, error => error === reason);
+  await started;
+  controller.abort(reason);
+  await cancelled;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'blob:scan');
+  assert.equal(calls[0].options.signal, controller.signal);
+});
+
+test('an already cancelled scan does not read its file or contact the API', async () => {
+  const controller = new AbortController();
+  controller.abort(new DOMException('Scan screen closed', 'AbortError'));
+  const { client, calls } = harness({ platform: 'web' });
+  await assert.rejects(client.api.scan('cancelled-scan', { uri: 'blob:scan', name: 'scan.png', type: 'image/png' }, controller.signal), error => error.name === 'AbortError');
+  assert.equal(calls.length, 0);
+});
+
 test('وضعیت علاقه‌مندی در صفحهٔ بعدی بدون بارگذاری جزئیات صفحه‌ها پیدا می‌شود', async () => {
   const first = Array.from({ length: 50 }, (_, i) => ({ pageId: 'a' + i }));
   const { client, calls } = harness({ responses: [json({items: first}), json({items: [{pageId: 'target'}]}), json({items: []})] });

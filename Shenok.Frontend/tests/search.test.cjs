@@ -17,7 +17,7 @@ function fixture(listPages, publicProfile) {
   }, { setTimeout: (callback) => { timers.set(++timerId, callback); return timerId; }, clearTimeout: (id) => timers.delete(id) });
   return {
     hooks,
-    render: () => hooks.render(SearchScreen, { onOpenPage() {} }),
+    render: (props = {}) => hooks.render(SearchScreen, { onOpenPage() {}, ...props }),
     run() { const callbacks = [...timers.values()]; timers.clear(); callbacks.forEach((callback) => callback()); },
   };
 }
@@ -69,5 +69,19 @@ test('جستجوی کاربر با @ فقط پس از کامل شدن نام، �
   }
   assert.deepEqual(queries, ['sea_3']);
   assert.equal(findAll(app.render(), n => n.props.children === 'شنونده').length, 1);
+  app.hooks.cleanup();
+});
+
+test('ورود دوباره از موضوع خانه، عبارت تازه و ترتیب جدید را در صفحهٔ جستجوی باز اعمال می‌کند', async () => {
+  const requests = [];
+  const app = fixture(async (query, sort) => { requests.push({ query, sort }); return []; });
+  const first = { initialQuery: 'داستان', initialSort: 'newest' };
+  app.render(first); app.hooks.flushEffects(); app.run(); await tick();
+  const next = { initialQuery: 'معماری', initialSort: 'popular' };
+  app.render(next); app.hooks.flushEffects();
+  assert.equal(field(app.render(next), 'جست‌وجو').props.value, 'معماری');
+  app.hooks.flushEffects(); app.run(); await tick();
+  assert.deepEqual(requests.at(-1), { query: 'معماری', sort: 'popular' });
+  assert.equal(findAll(app.render(next), n => n.props.accessibilityLabel === 'محبوب‌ترین‌ها')[0].props.accessibilityState.selected, true);
   app.hooks.cleanup();
 });

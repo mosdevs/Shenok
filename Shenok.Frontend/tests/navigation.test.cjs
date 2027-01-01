@@ -55,11 +55,35 @@ test('نوار پایین در موبایل و تبلت پنج گزینهٔ را
     const tree = BottomDock({ active: 'scan', onSelect: t => selected.push(t) });
     assert.equal(findAll(tree, n => n.props.accessibilityRole === 'tablist')[0].props.style.flexDirection, 'row-reverse');
     const tabs = findAll(tree, n => n.props.accessibilityRole === 'tab');
-    assert.deepEqual(tabs.map(n => n.props.accessibilityLabel), ['خانه', 'جستجو', 'اسکن', 'کتابخانه من', 'پروفایل']);
+    assert.deepEqual(tabs.map(n => n.props.accessibilityLabel), ['خانه', 'جستجو', 'اسکن', 'کتابخانه من', 'فروشگاه']);
     assert.deepEqual(tabs.map(n => n.props.accessibilityState.selected), [false, false, true, false, false]);
-    tabs.forEach(t => t.props.onPress());
-    assert.deepEqual(selected, ['home', 'search', 'scan', 'library', 'profile']);
+    assert.equal(tabs[4].props.disabled, true);
+    assert.equal(tabs[4].props.accessibilityState.disabled, true);
+    assert.equal(tabs[4].props.onPress, undefined);
+    tabs.slice(0, 4).forEach(t => t.props.onPress());
+    assert.deepEqual(selected, ['home', 'search', 'scan', 'library']);
+    const itemStyles = tabs.map(t => t.props.style({ pressed: false }));
+    assert.ok(itemStyles.every(styles => styles[0].flex === 1));
   }
+});
+
+test('پروفایل از آواتار خانه باز می‌شود و خانه از نوار پایین در دسترس می‌ماند', () => {
+  const hooks = createHooks();
+  const { MainApp } = loadTS('src/screens/MainApp.tsx', {
+    ...mocks, react: hooks.React, 'react-native': native,
+    '../api/client': { api: {}, messageFor: e => e.message },
+    '../demo/DemoPages': { DemoPageScreen: 'DemoPageScreen' },
+    '../demo/catalog': { findDemoPage: () => undefined },
+    '../components/BottomDock': { BottomDock: 'BottomDock' },
+    '../components/ui': { ActionButton: 'ActionButton', InlineMessage: 'InlineMessage' },
+  });
+  const get = type => findAll(hooks.render(MainApp), n => n.type === type)[0]?.props;
+  get('HomeScreen').onProfile();
+  assert.ok(get('ProfileScreen'));
+  assert.equal(get('BottomDock').active, 'profile');
+  get('BottomDock').onSelect('home');
+  assert.ok(get('HomeScreen'));
+  assert.equal(get('ProfileScreen'), undefined);
 });
 
 test('پخش دیررس پس از بازگشت باز نمی‌شود و نتیجهٔ اسکن با کوچک‌شدن پخش‌کننده باقی می‌ماند', async () => {

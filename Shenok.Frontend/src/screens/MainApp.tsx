@@ -12,6 +12,8 @@ import { ProfileScreen } from './ProfileScreen';
 import { PlayerScreen, type RoutePlayer } from './PlayerScreen';
 import { ScanScreen } from './ScanScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { NotificationsScreen } from './NotificationsScreen';
+import { RecentScreen } from './RecentScreen';
 import { PlaylistScreen } from './PlaylistScreen';
 import { StoreScreen } from './StoreScreen';
 import { CreatorScreen } from './CreatorScreen';
@@ -26,6 +28,8 @@ type Route =
   | { kind: 'page'; pageId: string }
   | { kind: 'demo-page'; pageId: string }
   | { kind: 'settings' }
+  | { kind: 'notifications' }
+  | { kind: 'recent' }
   | { kind: 'playlist'; playlistId: string }
   | { kind: 'store'; pageId: string }
   | { kind: 'creator' };
@@ -185,7 +189,7 @@ export function MainApp() {
   const isScan = tab === 'scan' && route.kind === 'tab';
   return <View style={styles.root}>
     <View style={[styles.content, expanded && styles.hidden]}>
-      {route.kind === 'tab' && tab === 'home' && <HomeScreen onOpenPage={openPage} onOpenDemoPage={openDemoPage} recent={recent} onSearch={search} onLibrary={() => tabTo('library')} onScan={() => tabTo('scan')} />}
+      {route.kind === 'tab' && tab === 'home' && <HomeScreen onOpenPage={openPage} onOpenDemoPage={openDemoPage} recent={recent} profile={profile} onProfile={() => tabTo('profile')} onSettings={() => setRoute({ kind: 'settings' })} onNotifications={() => setRoute({ kind: 'notifications' })} onRecent={() => setRoute({ kind: 'recent' })} onSearch={search} onLibrary={() => tabTo('library')} onScan={() => tabTo('scan')} />}
       {tab === 'search' && <View style={route.kind === 'tab' ? styles.content : styles.hidden}>
         <SearchScreen initialSort={sort} initialQuery={searchQuery} onScan={() => tabTo('scan')} onOpenPage={openPage} onOpenDemoPage={openDemoPage} />
       </View>}
@@ -195,6 +199,8 @@ export function MainApp() {
       {route.kind === 'demo-page' && demoPage && <DemoPageScreen page={demoPage} onBack={back} onPlay={(episode) => playDemo(demoPage, episode)} />}
       {tab === 'scan' && <ScanScreen active={isScan && !expanded} onBack={() => tabTo(scanOrigin.current)} onOpenPage={openPage} onPlay={(result) => playVoice(result.voice.id, result.voice.title, result.page.id, { audioUrl: result.voice.audioUrl, duration: result.voice.duration, resumeAt: result.resumePositionSeconds }, 0, result.page.title)} />}
       {route.kind === 'settings' && <SettingsScreen onBack={back} />}
+      {route.kind === 'notifications' && <NotificationsScreen onBack={back} onLibrary={() => tabTo('library')} />}
+      {route.kind === 'recent' && <RecentScreen recent={recent} onBack={back} onOpen={page => (page.local ? openDemoPage : openPage)(page.id)} />}
       {route.kind === 'playlist' && <PlaylistScreen playlistId={route.playlistId} titles={voiceTitles.current} onBack={back} onPlay={playVoice} />}
       {route.kind === 'store' && <StoreScreen pageId={route.pageId} onBack={back} />}
       {route.kind === 'creator' && <CreatorScreen onBack={back} />}

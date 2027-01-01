@@ -12,7 +12,9 @@ function scanFixture(permission = 'granted', overrides = {}) {
   const timers = new Map();
   let timerId = 0;
   let id = 0;
+  let appChanged; let sessionChanged; let sessionGeneration = 0;
   const calls = [];
+  const released = [];
   const picker = {
     requestMediaLibraryPermissionsAsync: async () => ({ granted: true }),
     requestCameraPermissionsAsync: async () => { throw new Error('Wrong permission requested'); },
@@ -22,14 +24,27 @@ function scanFixture(permission = 'granted', overrides = {}) {
   const scan = overrides.scan || (async () => ({ voice: { id: 'v', title: 'صدای پیدا‌شده' }, page: { id: 'p', title: 'صفحه' }, resumePositionSeconds: 0, promptFollow: false }));
   const { ScanScreen } = loadTS('src/screens/ScanScreen.tsx', {
     react: hooks.React,
-    'react-native': native,
+    'react-native': { ...native, Platform: { OS: overrides.platform || 'web' }, AppState: { currentState: 'active', addEventListener: (_event, callback) => { appChanged = callback; return { remove() {} }; } } },
     'expo-camera': { CameraView: 'CameraView', useCameraPermissions: () => [{ status: permission }, async () => ({ granted: true })] },
     'expo-image-picker': picker,
     '../components/ui': ui,
-    '../api/client': { api: { scan: async (...args) => { calls.push(args); return scan(...args); } }, makeClientId: () => 'scan-' + ++id, messageFor: (e) => e.message },
+    '../scanning/readFrame': { readFrame: async () => ({ width: 428, height: 160, data: [] }), releaseFrame: async uri => { released.push(uri); }, saveGuide: async () => 'blob:cropped-guide' },
+    '../scanning/waveformCandidate': { guideRect: () => ({ x: 0, y: 0, width: 300, height: 112 }), sampleGuide: frame => frame, findWaveformCandidate: overrides.candidate ?? (() => ({ signature: 'card', score: 1 })), stableCandidate: overrides.stable ?? (() => true) },
+    '../api/client': { api: { sessionGeneration: () => sessionGeneration, scan: async (...args) => { calls.push(args); return scan(...args); } }, subscribeToSession: callback => { sessionChanged = callback; return () => {}; }, makeClientId: () => 'scan-' + ++id, messageFor: (e) => e.message },
   }, { setTimeout: (callback) => { timers.set(++timerId, callback); return timerId; }, clearTimeout: (id) => timers.delete(id) });
-  return { hooks, calls, timers, render: (props = screenProps) => hooks.render(ScanScreen, props) };
+  return { hooks, calls, timers, released, appChanged: value => appChanged(value), changeSession: () => { sessionGeneration++; sessionChanged(); }, render: (props = screenProps) => hooks.render(ScanScreen, props) };
 }
+
+async function startScanCamera(fixture) {
+  let tree = fixture.render();
+  const camera = findAll(tree, node => node.type === 'CameraView')[0];
+  camera.props.ref.current = { takePictureAsync: async () => ({ uri: 'file:///capture.jpg', base64: 'frame', width: 428, height: 160 }) };
+  findAll(tree, node => node.props?.onLayout)[0].props.onLayout({ nativeEvent: { layout: { width: 350, height: 350 } } });
+  await camera.props.onCameraReady();
+  tree = fixture.render(); fixture.hooks.flushEffects();
+  return tree;
+}
+async function nextScanFrame(fixture) { const callback = [...fixture.timers.values()][0]; fixture.timers.clear(); await callback(); await tick(); const tree = fixture.render(); fixture.hooks.flushEffects(); return tree; }
 
 for (const permission of ['granted', 'denied', 'undetermined']) {
   test('صفحه اسکن با نتیجه خالی در وضعیت ' + permission + ' رندر می‌شود', () => {
@@ -54,12 +69,7 @@ test('گالری با مجوز تصاویر و بدون دسترسی دوربی�
 
 test('شکست اسکن باعث تکرار خودکار نمی‌شود و retry شناسه قبلی را حفظ می‌کند', async () => {
   const fixture = scanFixture('granted', { scan: async () => { throw new Error('شبکه قطع است'); } });
-  let tree = fixture.render();
-  const camera = findAll(tree, (node) => node.type === 'CameraView')[0];
-  camera.props.ref.current = { takePictureAsync: async () => ({ uri: 'file:///capture.jpg' }) };
-  camera.props.onCameraReady();
-  tree = fixture.render();
-  fixture.hooks.flushEffects();
+  let tree = await startScanCamera(fixture);
   assert.equal(fixture.timers.size, 1);
   const callback = [...fixture.timers.values()][0];
   fixture.timers.clear();
@@ -72,6 +82,84 @@ test('شکست اسکن باعث تکرار خودکار نمی‌شود و retr
   await button(tree, 'تلاش دوباره با همین تصویر').props.onPress();
   assert.equal(fixture.calls.length, 2);
   assert.equal(fixture.calls[0][0], fixture.calls[1][0]);
+  fixture.hooks.cleanup();
+});
+
+test('فریم‌های خالی فقط محلی بررسی و آزاد می‌شوند و هیچ درخواست اسکن نمی‌فرستند', async () => {
+  const fixture = scanFixture('granted', { candidate: () => null });
+  await startScanCamera(fixture);
+  for (let frame = 0; frame < 3; frame++) await nextScanFrame(fixture);
+  assert.equal(fixture.calls.length, 0);
+  assert.equal(fixture.released.length, 3);
+  fixture.hooks.cleanup();
+});
+
+test('دوربین پس از دو فریم پایدار فقط کادر بریده‌شده را برای شناسایی می‌فرستد', async () => {
+  const fixture = scanFixture('granted', { stable: previous => !!previous });
+  await startScanCamera(fixture);
+  await nextScanFrame(fixture); assert.equal(fixture.calls.length, 0);
+  await nextScanFrame(fixture); assert.equal(fixture.calls.length, 1);
+  assert.equal(fixture.calls[0][1].uri, 'blob:cropped-guide');
+  assert.equal(fixture.calls[0][1].type, 'image/png');
+  fixture.hooks.cleanup();
+});
+
+test('پاسخ دیررس گالری بعد از غیرفعال شدن صفحه کنار گذاشته و درخواست لغو می‌شود', async () => {
+  let release;
+  const fixture = scanFixture('granted', { scan: () => new Promise(resolve => { release = resolve; }) });
+  let tree = fixture.render(); fixture.hooks.flushEffects();
+  const waiting = button(tree, 'انتخاب از گالری').props.onPress(); await tick();
+  const signal = fixture.calls[0][2];
+  fixture.render({ ...screenProps, active: false }); fixture.hooks.flushEffects();
+  assert.equal(signal.aborted, true);
+  release({ voice: { id: 'old' }, page: { id: 'old' } }); await waiting;
+  tree = fixture.render({ ...screenProps, active: true });
+  assert.equal(button(tree, 'پخش قسمت'), undefined);
+  fixture.hooks.cleanup();
+});
+
+test('پس‌زمینه دوربین را unmount و تایمر اسکن را متوقف می‌کند', async () => {
+  const fixture = scanFixture(); await startScanCamera(fixture);
+  fixture.appChanged('background');
+  const tree = fixture.render(); fixture.hooks.flushEffects();
+  assert.equal(findAll(tree, node => node.type === 'CameraView').length, 0);
+  assert.equal(fixture.timers.size, 0);
+  assert.equal(fixture.calls.length, 0);
+  fixture.hooks.cleanup();
+});
+
+test('انتخابگر بومی هنگام inactive دوربین را می‌بندد و تصویر را فقط پس از بازگشت active اسکن می‌کند', async () => {
+  let select;
+  const fixture = scanFixture('granted', { platform: 'android', picker: {
+    launchImageLibraryAsync: () => new Promise(resolve => { select = resolve; }),
+  } });
+  let tree = fixture.render(); fixture.hooks.flushEffects();
+  const selecting = button(tree, 'انتخاب از گالری').props.onPress(); await tick();
+  fixture.appChanged('inactive'); tree = fixture.render(); fixture.hooks.flushEffects();
+  assert.equal(findAll(tree, node => node.type === 'CameraView').length, 0);
+  select({ canceled: false, assets: [{ uri: 'file:///selected.png', fileName: 'selected.png', mimeType: 'image/png' }] });
+  await tick();
+  assert.equal(fixture.calls.length, 0, 'انتخاب عکس در پس‌زمینه نباید upload کند');
+  fixture.appChanged('active'); fixture.render(); fixture.hooks.flushEffects();
+  await selecting; tree = fixture.render();
+  assert.equal(fixture.calls.length, 1);
+  assert.equal(fixture.calls[0][1].uri, 'file:///selected.png');
+  assert.ok(button(tree, 'پخش قسمت'));
+  fixture.hooks.cleanup();
+});
+
+test('پس از پایان انتخابگر بومی، پس‌زمینه‌شدن درخواست شبکه را لغو و پاسخ دیررس را حذف می‌کند', async () => {
+  let resolveScan;
+  const fixture = scanFixture('granted', { platform: 'android', scan: () => new Promise(resolve => { resolveScan = resolve; }) });
+  const tree = fixture.render(); fixture.hooks.flushEffects();
+  const selecting = button(tree, 'انتخاب از گالری').props.onPress(); await tick();
+  assert.equal(fixture.calls.length, 1);
+  const signal = fixture.calls[0][2];
+  fixture.appChanged('background'); fixture.render(); fixture.hooks.flushEffects();
+  assert.equal(signal.aborted, true);
+  resolveScan({ voice: { id: 'late' }, page: { id: 'late' } }); await selecting;
+  fixture.appChanged('active'); const current = fixture.render(); fixture.hooks.flushEffects();
+  assert.equal(button(current, 'پخش قسمت'), undefined);
   fixture.hooks.cleanup();
 });
 
@@ -169,6 +257,8 @@ for (const screen of ['PageDetailScreen', 'StoreScreen']) {
       react: hooks.React, 'react-native': native,
       '../api/client': { api: { getPage: fail, isFavorite: async () => false, getStoreProduct: fail }, messageFor: (error) => error.message },
       '../components/ui': ui, '../components/home/ListRows': { VoiceRow: 'VoiceRow' },
+      '../components/PodcastIcon': { PodcastIcon: 'PodcastIcon' },
+      '../engagement/episodeLikes': { useEpisodeLikes: () => ({ ready: true, error: '', isLiked: () => false, toggle: async () => {} }) },
     })[screen];
     const props = { pageId: 'p', onBack() {} };
     assert.doesNotThrow(() => hooks.render(Component, props));

@@ -44,3 +44,7 @@ things/test-content/tools/
 things/library-refresh/export/
 things/library-refresh/qa/
 things/library-refresh/before/
+things/figma-refresh/export/
+things/figma-refresh/qa/
+things/live-refresh/export/
+things/live-refresh/qa/

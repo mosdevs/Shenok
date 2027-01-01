@@ -60,6 +60,7 @@ public sealed class EngagementApiFixture : IAsyncLifetime
         builder.Services.AddSingleton<IListeningRecordRepository>(new MemoryListening(memory));
         builder.Services.AddSingleton<IPlaySessionRepository>(new MemorySessions(memory));
         builder.Services.AddSingleton<IFavoriteRepository>(new MemoryFavorites(memory));
+        builder.Services.AddSingleton<IVoiceLikeRepository, MemoryVoiceLikes>();
         builder.Services.AddSingleton<IPlaylistRepository>(new MemoryPlaylists(memory));
         builder.Services.AddSingleton<IDownloadRepository>(new MemoryDownloads(memory));
         builder.Services.AddSingleton<IStoreRepository>(new MemoryStore(memory));

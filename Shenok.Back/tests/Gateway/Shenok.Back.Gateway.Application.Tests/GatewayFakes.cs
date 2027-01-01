@@ -146,6 +146,16 @@ internal sealed class FakeContent : IContentGateway
 
 internal sealed class FakeEngagement : IEngagementGateway
 {
+    public List<(Guid UserId, Guid VoiceId, bool Liked)> VoiceLikeChanges { get; } = [];
+    public List<VoiceLikeItem> VoiceLikes { get; } = [];
+    public Task<IReadOnlyList<VoiceLikeItem>> GetVoiceLikesAsync(Guid userId, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<VoiceLikeItem>>(VoiceLikes.Where(item => voiceIds.Contains(item.VoiceId)).ToArray());
+    public Task SetVoiceLikeAsync(Guid userId, Guid voiceId, bool liked, CancellationToken cancellationToken)
+    {
+        VoiceLikeChanges.Add((userId, voiceId, liked));
+        return Task.CompletedTask;
+    }
+
     public ScanUnlock Unlock { get; set; } = new(PromptFollow: true, ResumePositionSeconds: 0);
 
     public bool Unlocked { get; set; }

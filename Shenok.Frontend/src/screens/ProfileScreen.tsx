@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { api, messageFor } from '../api/client';
 import type { UserBadge, UserListeningStats, UserProfile, WeeklyListeningGoal } from '../api/types';
 import { ActionButton, AsyncState, Avatar, Badge, Card, EmptyNotice, Field, InlineMessage, ListItem, ScreenHeader, SectionTitle, StatTile } from '../components/ui';
@@ -51,6 +52,8 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
   const [stats, setStats] = useState<UserListeningStats | null>(null);
   const [badges, setBadges] = useState<UserBadge[]>([]);
   const [goal, setGoal] = useState<WeeklyListeningGoal | null>(null);
+  const loadGeneration = useRef(0);
+  const savePending = useRef(false);
   const canCreate = profile?.roles?.some((role) => role === 'ContentCreator' || role === 'Admin') || false;
 
   useEffect(() => {
@@ -61,28 +64,30 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
   }, [profile]);
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     setLoading(true); setError('');
     try {
       const [listening, userBadges, weekly] = await Promise.all([
         api.listeningStats(), api.badges(), api.weeklyGoal(),
       ]);
-      setStats(listening); setBadges(userBadges); setGoal(weekly);
-    } catch (e) { setError(messageFor(e)); }
-    finally { setLoading(false); }
+      if (generation === loadGeneration.current) { setStats(listening); setBadges(userBadges); setGoal(weekly); }
+    } catch (e) { if (generation === loadGeneration.current) setError(messageFor(e)); }
+    finally { if (generation === loadGeneration.current) setLoading(false); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); return () => { loadGeneration.current++; }; }, [load]);
 
   const saveProfile = useCallback(async () => {
+    if (savePending.current) return;
     setSaveError('');
     if (!/^[a-z0-9_]{3,30}$/i.test(username.trim())) { setSaveError('نام کاربری باید ۳ تا ۳۰ حرف انگلیسی، عدد یا زیرخط باشد.'); return; }
     if (!displayName.trim()) { setSaveError('نام نمایشی را وارد کنید.'); return; }
     if (avatarUrl.trim() && !validWebUrl(avatarUrl.trim())) { setSaveError('نشانی کامل تصویر را وارد کنید.'); return; }
-    setSaving(true);
+    savePending.current = true; setSaving(true);
     try {
       const updated = await api.updateMe({ username: username.trim(), displayName: displayName.trim(), avatarUrl: avatarUrl.trim() || null, bio: bio.trim() });
       onUpdated(updated); setEditing(false);
     } catch (e) { setSaveError(messageFor(e)); }
-    finally { setSaving(false); }
+    finally { savePending.current = false; setSaving(false); }
   }, [username, displayName, bio, onUpdated, avatarUrl]);
 
   const initials = (profile?.displayName || 'ش').slice(0, 1);
@@ -100,6 +105,7 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
   return <ScrollView style={styles.scroll} contentContainerStyle={styles.pagePad}>
     <ScreenHeader title="پروفایل کاربری" action="تنظیمات" onAction={onSettings} />
     <Card style={styles.profileCard}>
+      <LinearGradient pointerEvents="none" colors={['#3D5748', '#202D26', '#121212']} style={styles.profileGradient} />
       {profile?.avatarUrl && failedAvatar !== profile.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={styles.photo} onError={() => setFailedAvatar(profile.avatarUrl ?? '')} /> : <Avatar initials={initials} size={72} color={theme.colors.accent} textSize={30} />}
       <Text style={styles.profileName}>{profile?.displayName || 'شنونده شنوک'}</Text>
       <Text style={styles.profileHandle}>@{profile?.username || '—'}</Text>
@@ -153,10 +159,11 @@ export function ProfileScreen({ profile, onUpdated, onSettings, onCreator }: Pro
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: 'transparent' },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
   photo: { width: 72, height: 72, borderRadius: 36 },
-  profileCard: { alignItems: 'center', paddingVertical: 20, backgroundColor: theme.colors.surface },
+  profileCard: { alignItems: 'center', paddingVertical: 28, backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, overflow: 'hidden' },
+  profileGradient: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   profileName: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 22, lineHeight: 36, textAlign: 'center', marginTop: 13 },
   profileHandle: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 23, writingDirection: 'ltr', marginTop: 4 },
   profileBio: { color: theme.colors.ink, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'center', lineHeight: 23, marginTop: 9 },
@@ -164,7 +171,7 @@ const styles = StyleSheet.create({
   rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 13, textAlign: 'right', lineHeight: 23 },
   statRow: { flexDirection: 'row-reverse', gap: 10, marginTop: 0 },
   lastPlayed: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 22, textAlign: 'right', marginTop: 10 },
-  badgeRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 14, padding: 16, borderRadius: 26 },
+  badgeRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, marginBottom: 0, paddingVertical: 16, paddingHorizontal: 0, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: theme.colors.line },
   badgeTexts: { flex: 1, minWidth: 0 },
   badgeName: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 14, lineHeight: 25, textAlign: 'right' },
   badgeDescription: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', lineHeight: 22, marginTop: 3 },

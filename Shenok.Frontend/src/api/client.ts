@@ -25,6 +25,7 @@ import type {
   UserListeningStats,
   UserProfile,
   WeeklyListeningGoal,
+  VoiceLike,
 } from './types';
 
 const ACCESS_KEY = 'shenok.access-token';
@@ -200,15 +201,20 @@ async function parseResponse<T>(response: Response): Promise<T> {
 
 async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = 20_000): Promise<Response> {
   const controller = new AbortController();
+  const abortFromCaller = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) abortFromCaller();
+  else options.signal?.addEventListener('abort', abortFromCaller, { once: true });
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (error) {
+    if (options.signal?.aborted) throw error;
     throw new ApiError(0, { detail: controller.signal.aborted
       ? 'پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.'
       : `ارتباط با سرور برقرار نشد. نشانی سرور و اتصال شبکه را بررسی کنید: ${API_BASE_URL}` });
   } finally {
     clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', abortFromCaller);
   }
 }
 
@@ -244,9 +250,11 @@ type RequestOptions = {
   anonymous?: boolean;
   retryAfterRefresh?: boolean;
   timeoutMs?: number;
+  signal?: AbortSignal;
 };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  options.signal?.throwIfAborted();
   const generation = sessionGeneration;
   if (!options.anonymous && options.retryAfterRefresh !== false && refreshToken && expiryIsNear()) {
     const refreshed = await refreshTokens();
@@ -269,6 +277,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     method: options.method || 'GET',
     headers,
     body,
+    signal: options.signal,
   }, options.timeoutMs);
   if (!options.anonymous) ensureCurrentSession(generation);
   if (response.status === 401 && options.retryAfterRefresh !== false && !options.anonymous && path !== '/refresh') {
@@ -320,9 +329,10 @@ async function loadSavedPages(path: string, query?: string): Promise<PageCard[]>
   return query ? cards.filter((page) => page.title.includes(query.trim())) : cards;
 }
 
-async function appendFile(form: FormData, field: string, file: { uri: string; name: string; type: string }): Promise<void> {
+async function appendFile(form: FormData, field: string, file: { uri: string; name: string; type: string }, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
   if (Platform.OS === 'web') {
-    const response = await fetch(file.uri);
+    const response = await fetch(file.uri, { signal });
     if (!response.ok) throw new Error('فایل انتخاب‌شده قابل خواندن نیست. دوباره آن را انتخاب کنید.');
     form.append(field, await response.blob(), file.name);
   } else {
@@ -390,11 +400,11 @@ export const api = {
   registerWaveform: (body: { targetType: 'Page' | 'Voice'; targetId: string }) => request<RegisteredWaveform>('/waveforms', { method: 'POST', body }),
   revokeWaveform: (waveformId: string) => request<unknown>(`/waveforms/${waveformId}/revoke`, { method: 'POST' }),
 
-  scan: async (scanId: string, file: { uri: string; name: string; type: string }) => {
+  scan: async (scanId: string, file: { uri: string; name: string; type: string }, signal?: AbortSignal) => {
     const form = new FormData();
     form.append('scanId', scanId);
-    await appendFile(form, 'image', file);
-    return request<ScanResult>('/scans', { method: 'POST', formData: form }).then((result) => ({ ...result, voice: { ...result.voice, audioUrl: resolveMediaUrl(result.voice.audioUrl, API_BASE_URL) } }));
+    await appendFile(form, 'image', file, signal);
+    return request<ScanResult>('/scans', { method: 'POST', formData: form, signal }).then((result) => ({ ...result, voice: { ...result.voice, audioUrl: resolveMediaUrl(result.voice.audioUrl, API_BASE_URL) } }));
   },
   startPlayback: (voiceId: string) => request<Playback>(`/voices/${voiceId}/playback`, { method: 'POST' }).then((playback) => ({ ...playback, audioUrl: resolveMediaUrl(playback.audioUrl, API_BASE_URL) })),
   reportProgress: (voiceId: string, body: { playSessionId: string; positionSeconds: number; completed: boolean; isSeek: boolean }) => request<void>(`/voices/${voiceId}/progress`, { method: 'POST', body }),
@@ -416,6 +426,15 @@ export const api = {
   listFavorites: (query?: string, limit = 20, offset = 0) => loadSavedPages(`/favorites${toQuery({ limit, offset })}`, query),
   addFavorite: (pageId: string) => request<void>('/favorites', { method: 'POST', body: { pageId } }),
   removeFavorite: (pageId: string) => request<void>(`/favorites/${pageId}`, { method: 'DELETE' }),
+  listVoiceLikes: async (voiceIds: readonly string[]) => {
+    const ids = [...new Set(voiceIds)];
+    const chunks: string[][] = [];
+    for (let offset = 0; offset < ids.length; offset += 50) chunks.push(ids.slice(offset, offset + 50));
+    const results = await Promise.all(chunks.map(chunk => request<{ items: VoiceLike[] }>('/voice-likes' + toQuery({ voiceIds: chunk.join(',') }))));
+    return results.flatMap(result => result.items);
+  },
+  likeVoice: (voiceId: string) => request<void>('/voices/' + encodeURIComponent(voiceId) + '/like', { method: 'POST' }),
+  unlikeVoice: (voiceId: string) => request<void>('/voices/' + encodeURIComponent(voiceId) + '/like', { method: 'DELETE' }),
   listPlaylists: async (query?: string, limit = 20, offset = 0) => {
     const { items } = await request<{ items: PlaylistSummary[] }>(`/playlists${toQuery({ limit, offset })}`);
     return query ? items.filter((item) => item.name.includes(query.trim())) : items;

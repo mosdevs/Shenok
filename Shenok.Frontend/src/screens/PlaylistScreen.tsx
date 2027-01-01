@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { AppIcon } from '../components/AppIcon';
 import { api, messageFor } from '../api/client';
 import type { PlaylistDetail } from '../api/types';
 import { ActionButton, AsyncState, Card, EmptyNotice, Field, InlineMessage, PageArt, ScreenHeader, SectionTitle } from '../components/ui';
@@ -46,10 +48,11 @@ export function PlaylistScreen({ playlistId, titles = {}, onBack, onPlay }: Play
   const rename = useCallback(async () => {
     if (!newName.trim() || newName.trim() === playlist?.name || mutationPending.current) return;
     mutationPending.current = true; setSaving(true); setActionError(''); setNotice('');
+    const request = requestId.current;
     try {
       const item = await api.renamePlaylist(playlistId, newName.trim());
-      setPlaylist(item); setNewName(item.name); setNotice('نام فهرست تغییر کرد.');
-    } catch (e) { setActionError(messageFor(e)); }
+      if (request === requestId.current) { setPlaylist(item); setNewName(item.name); setNotice('نام فهرست تغییر کرد.'); }
+    } catch (e) { if (request === requestId.current) setActionError(messageFor(e)); }
     finally { mutationPending.current = false; setSaving(false); }
   }, [newName, playlistId, playlist?.name]);
 
@@ -64,18 +67,20 @@ export function PlaylistScreen({ playlistId, titles = {}, onBack, onPlay }: Play
   async function saveVoices() {
     if (!playlist || !draft || !changed || mutationPending.current) return;
     mutationPending.current = true; setUpdating(true); setActionError('');
+    const request = requestId.current;
     try {
       await api.replacePlaylistVoices(playlistId, draft);
-      setPlaylist({ ...playlist, voices: draft }); setDraft(null); setNotice('قسمت‌های فهرست به‌روز شدند.');
-    } catch (e) { setActionError(messageFor(e)); }
+      if (request === requestId.current) { setPlaylist({ ...playlist, voices: draft }); setDraft(null); setNotice('قسمت‌های فهرست به‌روز شدند.'); }
+    } catch (e) { if (request === requestId.current) setActionError(messageFor(e)); }
     finally { mutationPending.current = false; setUpdating(false); }
   }
 
   const remove = useCallback(async () => {
     if (mutationPending.current) return;
     mutationPending.current = true; setDeleting(true); setActionError(''); setNotice('');
-    try { await api.deletePlaylist(playlistId); setDeleteConfirm(false); onBack(); }
-    catch (e) { setDeleteConfirm(false); setActionError(messageFor(e)); }
+    const request = requestId.current;
+    try { await api.deletePlaylist(playlistId); if (request === requestId.current) { setDeleteConfirm(false); onBack(); } }
+    catch (e) { if (request === requestId.current) { setDeleteConfirm(false); setActionError(messageFor(e)); } }
     finally { mutationPending.current = false; setDeleting(false); }
   }, [playlistId, onBack]);
 
@@ -84,6 +89,8 @@ export function PlaylistScreen({ playlistId, titles = {}, onBack, onPlay }: Play
     <AsyncState loading={loading} error={error} onRetry={() => void load()} errorTitle="فهرست دریافت نشد">
     {playlist ? <>
       <View style={styles.playlistHero}>
+        <LinearGradient pointerEvents="none" colors={['#425B4B', '#24392C', '#121212']} style={styles.heroGradient} />
+        <View style={styles.playlistArt}><AppIcon name="library" color={theme.colors.white} size={62} /></View>
         <Text style={styles.heroEyebrow}>شنیدنی‌های انتخابی شما</Text>
         <Text accessibilityRole="header" style={styles.heroTitle}>{playlist.name}</Text>
         <View style={styles.heroBadge}><Text style={styles.heroCount}>{persianNumber(playlist.voices.length)} قسمت</Text></View>
@@ -139,9 +146,11 @@ export function PlaylistScreen({ playlistId, titles = {}, onBack, onPlay }: Play
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: 'transparent' },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
-  playlistHero: { backgroundColor: theme.colors.surface, ...theme.elevation.md, borderRadius: theme.radius.panel, padding: 22, marginTop: 4, marginBottom: 18 },
+  playlistHero: { backgroundColor: 'transparent', borderRadius: 0, paddingVertical: 24, paddingHorizontal: 16, marginTop: 4, marginBottom: 18, overflow: 'hidden' },
+  heroGradient: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  playlistArt: { width: 150, height: 150, borderRadius: 6, backgroundColor: '#244D39', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   heroEyebrow: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 23, textAlign: 'right' },
   heroTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 25, lineHeight: 42, textAlign: 'right', marginTop: 6 },
   heroBadge: { alignSelf: 'flex-end', backgroundColor: theme.colors.accentTint, borderRadius: theme.radius.pill, paddingHorizontal: 13, paddingVertical: 5, marginTop: 16 },
@@ -149,7 +158,7 @@ const styles = StyleSheet.create({
   manageCard: { borderColor: theme.colors.line },
   inlineActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 9, alignItems: 'center', width: '100%' },
   action: { flex: 1, minWidth: 100 },
-  listRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line, borderRadius: theme.radius.card, padding: 12, marginBottom: 10 },
+  listRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: theme.colors.line, borderRadius: 0, paddingVertical: 14, marginBottom: 0 },
   editBar: { marginVertical: 14 },
   editRow: { padding: 8, gap: 6 },
   step: { minHeight: 44, minWidth: 44, backgroundColor: theme.colors.surfaceSoft, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

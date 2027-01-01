@@ -1,0 +1,37 @@
+{
+  "pageId": "d72797d1-bbe7-48c7-926f-49abd2eb919c",
+  "voiceId": "ad4f333b-3c03-4be0-ad60-659f69acb9ea",
+  "waveform": {
+    "waveformId": "1cf8b7a9-913f-47f6-b8b1-bf75e990b78a",
+    "code": 1,
+    "layoutVersion": 1,
+    "targetType": "Voice",
+    "targetId": "ad4f333b-3c03-4be0-ad60-659f69acb9ea",
+    "bars": [
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      6,
+      7,
+      2,
+      5,
+      7,
+      3,
+      5,
+      5,
+      4
+    ]
+  }
+}

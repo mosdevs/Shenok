@@ -3,7 +3,6 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ImageSour
 import { theme } from '../../theme';
 import { PageArt } from '../ui';
 import { AppIcon } from '../AppIcon';
-const accents = ['#F68BAF', '#F0C371', '#87DCEE', '#C2F4C4'];
 const c = theme.colors;
 
 export function Rail({ children }: { children: React.ReactNode }) {
@@ -47,18 +46,18 @@ export function CoverCard({ title, width, index, detail, cover, source, art, onP
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => [s.card, { width }, pressed && s.pressed]}>
     <View style={s.clip}>{art ?? <PageArt title={title} cover={cover} size={width} radius={0} source={source} />}</View>
-    <View style={s.copy}><Text numberOfLines={1} style={[s.title, { color: accents[index % accents.length] }]}>{title}</Text>
+    <View style={s.copy}><Text numberOfLines={1} style={s.title}>{title}</Text>
       <Text numberOfLines={2} style={s.detail}>{detail}</Text></View>
   </Pressable>;
 }
 const s = StyleSheet.create({
-  rail: { marginHorizontal: -16, marginTop: -6 },
+  rail: { marginHorizontal: -16 },
   arrow: { position: 'absolute', top: '50%', marginTop: -22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: '#202328F5', borderWidth: 1, borderColor: c.line, ...theme.elevation.sm },
-  railBody: { flexGrow: 1, flexDirection: 'row-reverse', gap: 16, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18 },
-  card: { backgroundColor: c.surface, borderRadius: 24, ...theme.elevation.md },
-  clip: { borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  copy: { paddingHorizontal: 11, paddingTop: 9, paddingBottom: 15, gap: 3 },
-  title: { fontFamily: theme.fontBold, fontSize: 14, lineHeight: 23, textAlign: 'right' },
-  detail: { fontFamily: theme.fontRegular, fontSize: 12, lineHeight: 20, textAlign: 'right', color: c.muted },
+  railBody: { flexGrow: 1, flexDirection: 'row-reverse', gap: 16, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
+  card: { backgroundColor: 'transparent' },
+  clip: { borderRadius: 4, overflow: 'hidden' },
+  copy: { paddingTop: 9, paddingBottom: 7, gap: 2 },
+  title: { fontFamily: theme.fontBold, fontSize: 14, lineHeight: 23, textAlign: 'right', color: c.white },
+  detail: { fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 21, textAlign: 'right', color: c.muted },
   pressed: { opacity: 0.72 },
 });

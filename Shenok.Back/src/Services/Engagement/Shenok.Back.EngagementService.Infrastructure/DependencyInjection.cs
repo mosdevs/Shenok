@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IScanReceiptRepository, ScanReceiptRepository>();
         services.AddScoped<IPlaySessionRepository, PlaySessionRepository>();
         services.AddScoped<IFavoriteRepository, FavoriteRepository>();
+        services.AddScoped<IVoiceLikeRepository, VoiceLikeRepository>();
         services.AddScoped<IPlaylistRepository, PlaylistRepository>();
         services.AddScoped<IDownloadRepository, DownloadRepository>();
         services.AddScoped<IStoreRepository, StoreRepository>();

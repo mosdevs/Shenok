@@ -296,6 +296,23 @@ namespace Shenok.Back.EngagementService.Infrastructure.Persistence.Migrations
                     b.ToTable("user_page_relationships", (string)null);
                 });
 
+            modelBuilder.Entity("Shenok.Back.EngagementService.Domain.Aggregates.VoiceLikes.VoiceLike", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("VoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "VoiceId")
+                        .HasName("pk_voice_likes");
+
+                    b.ToTable("voice_likes", (string)null);
+                });
+
             modelBuilder.Entity("Shenok.Back.EngagementService.Infrastructure.Persistence.Counters.CounterCommand", b =>
                 {
                     b.Property<Guid>("Id")
@@ -357,7 +374,7 @@ namespace Shenok.Back.EngagementService.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_content_counter_commands_kind", "command_kind IN ('Subscriber', 'Play')");
 
-                            t.HasCheckConstraint("ck_content_counter_commands_shape", "(command_kind = 'Subscriber' AND user_id IS NOT NULL AND page_id IS NOT NULL AND voice_id IS NULL AND play_session_id IS NULL AND delta IN (1, -1))\r\nOR (command_kind = 'Play' AND user_id IS NULL AND page_id IS NULL AND voice_id IS NOT NULL AND play_session_id IS NOT NULL AND delta = 1)");
+                            t.HasCheckConstraint("ck_content_counter_commands_shape", "(command_kind = 'Subscriber' AND user_id IS NOT NULL AND page_id IS NOT NULL AND voice_id IS NULL AND play_session_id IS NULL AND delta IN (1, -1))\nOR (command_kind = 'Play' AND user_id IS NULL AND page_id IS NULL AND voice_id IS NOT NULL AND play_session_id IS NOT NULL AND delta = 1)");
                         });
                 });
 #pragma warning restore 612, 618

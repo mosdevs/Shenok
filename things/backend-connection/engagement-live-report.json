@@ -1,0 +1,334 @@
+{
+  "passed": true,
+  "failure": null,
+  "checks": [
+    "دو حساب آزمون مستقل‌اند",
+    "حساب ناشر فقط نقش انتشار لازم را دارد",
+    "اسکن واقعی کارت به قسمت آزمایشی می‌رسد",
+    "عنوان و قسمت از کاتالوگ واقعی بازمی‌گردند",
+    "اسکن شمار مشترکان را خودکار تغییر نمی‌دهد",
+    "دنبال‌کردن تکراری فقط یک مشترک می‌افزاید",
+    "لغو دنبال‌کردن تکراری شمار مشترکان را درست نگه می‌دارد",
+    "حذف پسند بی‌اثر روی حساب دیگر است",
+    "ثبت پسند تکراری در سرور ماندگار است",
+    "پسند پس از ورود دوباره باقی می‌ماند",
+    "پسند دو حساب از یکدیگر جداست",
+    "حذف تکراری پسند موفق است",
+    "فهرست آزمون تازه و جداست",
+    "قسمت در فهرست واقعی ذخیره می‌شود",
+    "فهرست خصوصی برای حساب دیگر قابل خواندن نیست",
+    "حذف قسمت از فهرست ماندگار است",
+    "فهرست موقت پس از حذف برنمی‌گردد",
+    "فهرست‌های قبلی حفظ شده‌اند",
+    "فهرست پخش امضاشده پاسخ واقعی دارد",
+    "فهرست پخش دارای قطعهٔ صوتی است",
+    "دادهٔ اولین قطعهٔ گفتاری دریافت می‌شود",
+    "پسند ناشر در پایان تغییر نکرده"
+  ],
+  "cleanup": [
+    {
+      "check": "بازگردانی پسند اولیهٔ شنونده",
+      "passed": true
+    },
+    {
+      "check": "بازگردانی دنبال‌کردن و شمار مشترکان",
+      "passed": true
+    },
+    {
+      "check": "حفظ پسند حساب ناشر",
+      "passed": true
+    },
+    {
+      "check": "خروج شنونده",
+      "passed": true
+    },
+    {
+      "check": "خروج ناشر",
+      "passed": true
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/login",
+      "status": 200,
+      "bytes": 421
+    },
+    {
+      "method": "POST",
+      "path": "/login",
+      "status": 200,
+      "bytes": 463
+    },
+    {
+      "method": "GET",
+      "path": "/users/me",
+      "status": 200,
+      "bytes": 231
+    },
+    {
+      "method": "GET",
+      "path": "/users/me",
+      "status": 200,
+      "bytes": 378
+    },
+    {
+      "method": "GET",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c",
+      "status": 200,
+      "bytes": 361
+    },
+    {
+      "method": "POST",
+      "path": "/scans",
+      "status": 200,
+      "bytes": 532
+    },
+    {
+      "method": "GET",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c",
+      "status": 200,
+      "bytes": 361
+    },
+    {
+      "method": "POST",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c/follow",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "POST",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c/follow",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c",
+      "status": 200,
+      "bytes": 360
+    },
+    {
+      "method": "DELETE",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c/follow",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "DELETE",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c/follow",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c",
+      "status": 200,
+      "bytes": 361
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 12
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 12
+    },
+    {
+      "method": "DELETE",
+      "path": "/voices/ad4f333b-3c03-4be0-ad60-659f69acb9ea/like",
+      "status": 204,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 12
+    },
+    {
+      "method": "POST",
+      "path": "/voices/ad4f333b-3c03-4be0-ad60-659f69acb9ea/like",
+      "status": 204,
+      "bytes": 0
+    },
+    {
+      "method": "POST",
+      "path": "/voices/ad4f333b-3c03-4be0-ad60-659f69acb9ea/like",
+      "status": 204,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 109
+    },
+    {
+      "method": "POST",
+      "path": "/logout",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "POST",
+      "path": "/login",
+      "status": 200,
+      "bytes": 421
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 109
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 12
+    },
+    {
+      "method": "DELETE",
+      "path": "/voices/ad4f333b-3c03-4be0-ad60-659f69acb9ea/like",
+      "status": 204,
+      "bytes": 0
+    },
+    {
+      "method": "DELETE",
+      "path": "/voices/ad4f333b-3c03-4be0-ad60-659f69acb9ea/like",
+      "status": 204,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 12
+    },
+    {
+      "method": "GET",
+      "path": "/playlists",
+      "status": 200,
+      "bytes": 158
+    },
+    {
+      "method": "POST",
+      "path": "/playlists",
+      "status": 200,
+      "bytes": 53
+    },
+    {
+      "method": "PUT",
+      "path": "/playlists/14fe4d32-c625-45f5-bd5c-c4d0ca06c8a0/voices",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/14fe4d32-c625-45f5-bd5c-c4d0ca06c8a0",
+      "status": 200,
+      "bytes": 254
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/14fe4d32-c625-45f5-bd5c-c4d0ca06c8a0",
+      "status": 404,
+      "bytes": 264
+    },
+    {
+      "method": "PUT",
+      "path": "/playlists/14fe4d32-c625-45f5-bd5c-c4d0ca06c8a0/voices",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/14fe4d32-c625-45f5-bd5c-c4d0ca06c8a0",
+      "status": 200,
+      "bytes": 216
+    },
+    {
+      "method": "DELETE",
+      "path": "/playlists/14fe4d32-c625-45f5-bd5c-c4d0ca06c8a0",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/playlists/14fe4d32-c625-45f5-bd5c-c4d0ca06c8a0",
+      "status": 404,
+      "bytes": 264
+    },
+    {
+      "method": "GET",
+      "path": "/playlists",
+      "status": 200,
+      "bytes": 158
+    },
+    {
+      "method": "POST",
+      "path": "/voices/ad4f333b-3c03-4be0-ad60-659f69acb9ea/playback",
+      "status": 200,
+      "bytes": 229
+    },
+    {
+      "method": "GET",
+      "path": "/audio/ad4f333b-3c03-4be0-ad60-659f69acb9ea/playlist.m3u8",
+      "status": 200,
+      "bytes": 684
+    },
+    {
+      "method": "GET",
+      "path": "/audio/ad4f333b-3c03-4be0-ad60-659f69acb9ea/segments/seg_00000.ts",
+      "status": 200,
+      "bytes": 165252
+    },
+    {
+      "method": "DELETE",
+      "path": "/voices/ad4f333b-3c03-4be0-ad60-659f69acb9ea/like",
+      "status": 204,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 12
+    },
+    {
+      "method": "DELETE",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c/follow",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c",
+      "status": 200,
+      "bytes": 361
+    },
+    {
+      "method": "GET",
+      "path": "/voice-likes",
+      "status": 200,
+      "bytes": 12
+    },
+    {
+      "method": "POST",
+      "path": "/logout",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "POST",
+      "path": "/logout",
+      "status": 200,
+      "bytes": 0
+    }
+  ]
+}

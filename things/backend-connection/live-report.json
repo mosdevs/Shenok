@@ -1,0 +1,75 @@
+{
+  "passed": true,
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/users/me/stats",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/users/me/badges",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/users/me/weekly-goal",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/library/following",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/favorites",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/playlists",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/downloads",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/pages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/pages/d72797d1-bbe7-48c7-926f-49abd2eb919c",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/scans",
+      "status": 200
+    }
+  ]
+}

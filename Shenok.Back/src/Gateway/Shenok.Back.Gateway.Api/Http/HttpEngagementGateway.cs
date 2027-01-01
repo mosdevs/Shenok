@@ -5,6 +5,17 @@ namespace Shenok.Back.Gateway.Api.Http;
 
 internal sealed class HttpEngagementGateway(IHttpClientFactory factory) : IEngagementGateway
 {
+    public async Task<IReadOnlyList<VoiceLikeItem>> GetVoiceLikesAsync(
+        Guid userId, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken) =>
+        await Downstream.GetAsync<List<VoiceLikeItem>>(Client(),
+            "voice-likes?voiceIds=" + string.Join(',', voiceIds.Select(id => id.ToString("D"))),
+            "Engagement", cancellationToken);
+
+    public Task SetVoiceLikeAsync(Guid userId, Guid voiceId, bool liked, CancellationToken cancellationToken) =>
+        liked
+            ? Downstream.PostAsync(Client(), $"voices/{voiceId:D}/like", new { }, "Engagement", cancellationToken)
+            : Downstream.DeleteAsync(Client(), $"voices/{voiceId:D}/like", "Engagement", cancellationToken);
+
     public async Task<ScanUnlock> RegisterScanAsync(
         string scanId,
         Guid waveformId,

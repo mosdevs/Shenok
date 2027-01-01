@@ -145,6 +145,9 @@ public interface IContentGateway
 
 public interface IEngagementGateway
 {
+    Task<IReadOnlyList<VoiceLikeItem>> GetVoiceLikesAsync(Guid userId, IReadOnlyList<Guid> voiceIds, CancellationToken cancellationToken);
+    Task SetVoiceLikeAsync(Guid userId, Guid voiceId, bool liked, CancellationToken cancellationToken);
+
     Task<ScanUnlock> RegisterScanAsync(
         string scanId,
         Guid waveformId,
@@ -204,6 +207,9 @@ public interface IEngagementGateway
 }
 
 public sealed record FavoriteItem(Guid PageId, DateTimeOffset CreatedAt);
+
+/// <summary>An episode liked by the authenticated caller.</summary>
+public sealed record VoiceLikeItem(Guid VoiceId, DateTimeOffset CreatedAt);
 
 public sealed record PlaylistSummary(Guid Id, string Name, int VoiceCount, DateTimeOffset UpdatedAt);
 

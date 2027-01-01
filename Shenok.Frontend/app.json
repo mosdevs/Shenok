@@ -18,7 +18,7 @@
       "package": "dev.shenok.mobile",
       "usesCleartextTraffic": true,
       "adaptiveIcon": {
-        "backgroundColor": "#26ABF7",
+        "backgroundColor": "#121212",
         "foregroundImage": "./assets/shenok/icon.png"
       },
       "predictiveBackGestureEnabled": false
@@ -26,7 +26,7 @@
     "web": {
       "favicon": "./assets/shenok/icon.png",
       "lang": "fa",
-      "themeColor": "#23262B",
+      "themeColor": "#121212",
       "description": "شنوک، اسکن کارت صوتی و شنیدن صداهای دلخواه"
     },
     "plugins": [

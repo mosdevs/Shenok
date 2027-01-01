@@ -27,17 +27,27 @@ export function usePlayback(source: string | number) {
     const sync = () => setStatus(readStatus(audio));
     const events = ['loadedmetadata', 'durationchange', 'play', 'playing', 'pause', 'timeupdate', 'seeked', 'waiting', 'canplay', 'ended', 'error'];
     for (const name of events) audio.addEventListener(name, sync);
-    if (/[.]m3u8(?:$|[?#])/i.test(url) && !audio.canPlayType('application/vnd.apple.mpegurl')) {
+    if (/[.]m3u8(?:$|[?#])/i.test(url)) {
       void import('hls.js').then(({ default: HLS }) => {
         if (closed) return;
-        if (!HLS.isSupported()) { setError('مرورگر شما از پخش این صدا پشتیبانی نمی‌کند.'); return; }
+        // Some Chromium builds answer "maybe" for native HLS but reject the
+        // stream before loadedmetadata. Prefer the tested MSE path when available.
+        if (!HLS.isSupported()) {
+          if (audio.canPlayType('application/vnd.apple.mpegurl')) audio.src = url;
+          else setError('مرورگر شما از پخش این صدا پشتیبانی نمی‌کند.');
+          return;
+        }
         stream = new HLS();
         stream.on(HLS.Events.ERROR, (_, data) => {
           if (data.fatal && !closed) setError('دریافت صدا متوقف شد. پخش را دوباره شروع کنید.');
         });
         stream.loadSource(url);
         stream.attachMedia(audio);
-      }).catch(() => { if (!closed) setError('آماده‌سازی پخش انجام نشد.'); });
+      }).catch(() => {
+        if (closed) return;
+        if (audio.canPlayType('application/vnd.apple.mpegurl')) audio.src = url;
+        else setError('آماده‌سازی پخش انجام نشد.');
+      });
     } else audio.src = url;
     return () => {
       closed = true;

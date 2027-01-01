@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -38,17 +37,17 @@ export default function App() {
     return <View style={styles.loading}><ActivityIndicator color={theme.colors.accent} /><Text style={styles.loadingText}>در حال آماده‌سازی شنوک…</Text></View>;
   }
 
-  return <SafeAreaProvider style={styles.canvas}><LinearGradient colors={['#353A40', '#23262B', '#222529', '#353A40']} style={styles.root}><SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
+  return <SafeAreaProvider style={styles.canvas}><View style={styles.root}><SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
     <StatusBar barStyle="light-content" />
     {tokens?.accessToken
       ? <MainApp />
       : <AuthScreen onAuthenticated={authenticated} />}
-  </SafeAreaView></LinearGradient></SafeAreaProvider>;
+  </SafeAreaView></View></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
   canvas: { flex: 1, backgroundColor: theme.colors.canvas },
-  root: { flex: 1, direction: 'ltr', width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', backgroundColor: 'transparent' },
+  root: { flex: 1, direction: 'ltr', width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', backgroundColor: theme.colors.background },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background, gap: 12 },
   loadingText: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 14 },
 });

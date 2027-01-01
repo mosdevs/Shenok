@@ -10,6 +10,16 @@ namespace Shenok.Back.Gateway.Api.Http;
 /// </summary>
 internal static class GatewayHttp
 {
+    public static async Task<IActionResult> NoContentAsync<TRequest>(
+        HttpContext http, TRequest request,
+        Func<TRequest, CancellationToken, Task> execute, CancellationToken cancellationToken)
+    {
+        var invalid = await ProblemAsync(http, request, cancellationToken);
+        if (invalid is not null) return invalid;
+        await execute(request, cancellationToken);
+        return new NoContentResult();
+    }
+
     public static async Task<IActionResult> OkAsync<TRequest, TResponse>(
         HttpContext http,
         TRequest request,

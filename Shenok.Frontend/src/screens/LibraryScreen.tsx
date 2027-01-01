@@ -4,6 +4,7 @@ import { api, messageFor } from '../api/client';
 import type { DownloadItem, PageCard, PlaylistSummary } from '../api/types';
 import { ActionButton, AsyncState, Card, EmptyNotice, Field, InlineMessage, PageArt, RoundAction, SectionTitle } from '../components/ui';
 import { PageCardRow } from '../components/home/ListRows';
+import { AppIcon } from '../components/AppIcon';
 import { theme } from '../theme';
 
 export type LibrarySection = 'following' | 'favorites' | 'playlists' | 'downloads';
@@ -29,7 +30,11 @@ export function LibraryScreen({ onOpenPage, onOpenPlaylist, initialSection, onSe
   const [more, setMore] = useState(false);
   const [paging, setPaging] = useState(false);
   const [pageError, setPageError] = useState('');
-  function select(key: LibrarySection) { setSection(key); onSection?.(key); }
+  function select(key: LibrarySection) {
+    if (key === section) return;
+    requestId.current++; setPages([]); setPlaylists([]); setDownloads([]); setError(''); setPageError(''); setMore(false); setLoading(true);
+    setSection(key); onSection?.(key);
+  }
   const requestId = useRef(0);
   const createPending = useRef(false);
   const activeSection = useRef(section);
@@ -38,6 +43,7 @@ export function LibraryScreen({ onOpenPage, onOpenPlaylist, initialSection, onSe
   const load = useCallback(async (offset = 0) => {
     const request = ++requestId.current;
     setLoading(!offset); setPaging(!!offset); setError(''); setPageError('');
+    if (!offset) setMore(false);
     function accept<T>(result: T[], update: React.Dispatch<React.SetStateAction<T[]>>) {
       if (request !== requestId.current) return;
       update(previous => offset ? [...previous, ...result] : result);
@@ -100,13 +106,13 @@ export function LibraryScreen({ onOpenPage, onOpenPlaylist, initialSection, onSe
       {playlists.length ? <SectionTitle title="فهرست‌های شما" /> : null}
       {!loading && !playlists.length ? <EmptyNotice title="فهرستی ندارید" detail="با ساخت فهرست می‌توانید قسمت‌ها را کنار هم نگه دارید." /> : null}
       {playlists.map((item, index) => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`باز کردن فهرست ${item.name}؛ ${item.voiceCount.toLocaleString('fa-IR')} قسمت`} onPress={() => onOpenPlaylist(item.id)} style={({ pressed }) => [styles.listRow, pressed && styles.listRowPressed]}>
-        <View style={[styles.listNumber, index % 2 === 1 && styles.listNumberWarm]}><Text style={[styles.listNumberText, index % 2 === 1 && styles.listNumberTextWarm]}>{(index + 1).toLocaleString('fa-IR')}</Text></View>
+        <View style={styles.listArt}><AppIcon name="library" color={theme.colors.white} size={26} /></View>
         <View style={styles.rowText}><Text numberOfLines={2} style={styles.rowTitle}>{item.name}</Text><Text style={styles.rowMeta}>{item.voiceCount.toLocaleString('fa-IR')} قسمت</Text></View>
         <Text style={styles.rowAction}>باز کردن</Text>
       </Pressable>)}
     </> : null}
     {section === 'downloads' ? <>
-      <InlineMessage message="اینجا می‌توانید وضعیت درخواست‌های دریافت صدا را ببینید." />
+      <InlineMessage message="وضعیت درخواست‌های دریافت اینجا ثبت می‌شود. پخش این بخش به اینترنت نیاز دارد." />
       {!loading && !downloads.length ? <EmptyNotice title="درخواستی ثبت نشده" detail="درخواست‌های ثبت‌شده برای قسمت‌ها اینجا دیده می‌شوند." /> : null}
       {downloads.map((item) => <View key={item.voiceId} style={styles.listRow}><PageArt title={item.title || 'قسمت'} size={54} /><View style={styles.rowText}><Text style={styles.rowTitle}>{item.title || 'قسمت صوتی'}</Text><Text style={styles.rowMeta}>{item.status === 'Completed' ? 'تکمیل شده' : 'در انتظار'}</Text></View><Pressable style={styles.play} accessibilityRole="button" accessibilityLabel={'پخش آنلاین ' + (item.title || 'قسمت صوتی')} onPress={() => onPlay(item.voiceId, item.title || 'قسمت صوتی')}><Text style={styles.rowAction}>پخش آنلاین</Text></Pressable></View>)}
     </> : null}
@@ -124,26 +130,23 @@ function Segment({ label, active, onPress }: { label: string; active: boolean; o
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row-reverse', alignItems: 'center', gap: 14, marginTop: 6, marginBottom: 22 },
-  heading: { flex: 1, fontFamily: theme.fontBold, fontSize: 20, lineHeight: 34, color: theme.colors.ink, textAlign: 'right' },
-  scroll: { flex: 1, backgroundColor: 'transparent' },
+  heading: { flex: 1, fontFamily: theme.fontBold, fontSize: 25, lineHeight: 40, color: theme.colors.ink, textAlign: 'right' },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: theme.spacing.page, paddingTop: 13, paddingBottom: 26 },
   segmentRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, paddingVertical: 5, paddingBottom: 15 },
   segment: { minHeight: 44, minWidth: 48, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 8, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.line },
-  segmentActive: { backgroundColor: theme.colors.surfaceSoft, borderColor: theme.colors.line, boxShadow: 'inset 4px 5px 10px #0B0D1166' },
+  segmentActive: { backgroundColor: theme.colors.accent, borderColor: theme.colors.accent },
   segmentText: { color: theme.colors.inkSoft, fontFamily: theme.fontBold, fontSize: 12, lineHeight: 22 },
-  segmentTextActive: { color: theme.colors.link },
+  segmentTextActive: { color: theme.colors.onPrimary },
   createCard: { marginTop: 8, marginBottom: 8, backgroundColor: theme.colors.surface, ...theme.elevation.sm },
   createTitle: { color: theme.colors.heading, fontFamily: theme.fontBold, fontSize: 19, lineHeight: 32, textAlign: 'right' },
   createDetail: { color: theme.colors.heading, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 25, textAlign: 'right', marginTop: 4, marginBottom: 18 },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { color: theme.colors.ink, fontFamily: theme.fontBold, fontSize: 15, lineHeight: 26, textAlign: 'right' },
   rowMeta: { color: theme.colors.muted, fontFamily: theme.fontRegular, fontSize: 12, textAlign: 'right', marginTop: 4, lineHeight: 22 },
-  listRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: theme.colors.surface, borderRadius: 36, padding: 6, paddingLeft: 16, marginBottom: 14, ...theme.elevation.sm },
+  listRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: theme.colors.line, paddingVertical: 12, marginBottom: 4 },
   listRowPressed: { opacity: theme.motion.pressOpacity },
-  listNumber: { width: 50, height: 50, borderRadius: 25, backgroundColor: theme.colors.panel, alignItems: 'center', justifyContent: 'center' },
-  listNumberWarm: { backgroundColor: theme.colors.accentTint },
-  listNumberText: { color: theme.colors.heading, fontFamily: theme.fontBold, fontSize: 20 },
-  listNumberTextWarm: { color: theme.colors.link },
+  listArt: { width: 58, height: 58, borderRadius: 4, backgroundColor: '#244D39', alignItems: 'center', justifyContent: 'center' },
   play: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
   rowAction: { color: theme.colors.link, fontFamily: theme.fontBold, fontSize: 11, lineHeight: 22 },
 });

@@ -40,7 +40,7 @@ export function SearchScreen({
   const [more, setMore] = useState(false);
   const [retry, setRetry] = useState(0);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  function changeQuery(value: string) { setQuery(value); setOffset(0); }
+  function changeQuery(value: string) { setQuery(value); setOffset(0); setPages([]); setPerson(null); setError(''); }
   function byTopic(value: string) { changeQuery(value); scroll.current?.scrollTo({ y: 0 }); }
   const [publicationYear, setPublicationYear] = useState<string>('');
   const [person, setPerson] = useState<PublicProfile | null>(null);
@@ -49,6 +49,11 @@ export function SearchScreen({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const samples = onOpenDemoPage && query.trim() && !publicationYear ? searchTestPages(query) : [];
+
+  useEffect(() => {
+    setQuery(initialQuery); setSort(initialSort); setFilters(initialSort !== 'newest');
+    setOffset(0); setPages([]); setPerson(null); setError('');
+  }, [initialQuery, initialSort]);
 
   useEffect(() => {
     let active = true;
@@ -116,7 +121,7 @@ export function SearchScreen({
     </> : <>
     {filters ? <>
       <View style={styles.chipRow}>{SORT_OPTIONS.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={option.label}
-        accessibilityState={{ selected: sort === option.value }} onPress={() => { setOffset(0); setSort(option.value); }}
+        accessibilityState={{ selected: sort === option.value }} aria-pressed={sort === option.value} onPress={() => { setPages([]); setOffset(0); setSort(option.value); }}
         style={[styles.chip, sort === option.value && styles.active]}>
         <Text style={[styles.chipLabel, sort === option.value && styles.activeLabel]}>{option.label}</Text>
       </Pressable>)}</View>
@@ -135,11 +140,11 @@ export function SearchScreen({
   </ScrollView>;
 }
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: theme.colors.background },
   pagePad: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 26 },
   header: { flexDirection: 'row-reverse', gap: 14, alignItems: 'center', marginBottom: 20 },
-  heading: { flex: 1, fontFamily: theme.fontBold, fontSize: 20, color: theme.colors.ink, textAlign: 'right' },
-  userCard: { alignItems: 'center', gap: 7, padding: 20, backgroundColor: theme.colors.surface, borderRadius: 24, ...theme.elevation.md },
+  heading: { flex: 1, fontFamily: theme.fontBold, fontSize: 25, lineHeight: 40, color: theme.colors.ink, textAlign: 'right' },
+  userCard: { alignItems: 'center', gap: 7, paddingVertical: 28, paddingHorizontal: 16, backgroundColor: theme.colors.surface, borderRadius: 6 },
   userTitle: { textAlign: 'center', fontSize: 18, color: theme.colors.ink, fontFamily: theme.fontBold },
   handle: { textAlign: 'center', writingDirection: 'ltr', fontSize: 14, color: theme.colors.link, fontFamily: theme.fontRegular },
   bio: { textAlign: 'center', fontSize: 14, lineHeight: 24, color: theme.colors.inkSoft, fontFamily: theme.fontRegular },

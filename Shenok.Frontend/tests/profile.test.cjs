@@ -79,3 +79,38 @@ test('متن‌های تنظیمات پروفایل فونت فارسی دارن
   }
   assert.doesNotMatch(JSON.stringify(tree), /API/);
 });
+
+test('ذخیرهٔ هم‌زمان پروفایل فقط یک درخواست می‌فرستد', async () => {
+  let calls = 0;
+  let finish;
+  const profile = fixture([], { updateMe: () => { calls++; return new Promise(resolve => { finish = resolve; }); } });
+  await profile.load();
+  findAll(profile.render(), n => n.props?.label === 'ویرایش پروفایل')[0].props.onPress();
+  const save = findAll(profile.render(), n => n.props?.label === 'ذخیره تغییرات')[0].props.onPress;
+  const first = save();
+  await save();
+  assert.equal(calls, 1);
+  finish(props.profile); await first;
+  profile.hooks.cleanup();
+});
+
+test('رمز ضعیف پیش از ارسال رد و ذخیرهٔ هم‌زمان رمز یک‌بار اجرا می‌شود', async () => {
+  const hooks = createHooks();
+  let calls = 0;
+  let finish;
+  const { SettingsScreen } = loadTS('src/screens/SettingsScreen.tsx', {
+    react: hooks.React, 'react-native': native, '../components/ui': ui,
+    '../api/client': { api: { changePassword: () => { calls++; return new Promise(resolve => { finish = resolve; }); } }, messageFor: e => e.message },
+  });
+  const render = () => hooks.render(SettingsScreen, { onBack() {} });
+  findAll(render(), n => n.type === 'Field' && n.props.label === 'رمز جدید')[0].props.onChangeText('weak');
+  await findAll(render(), n => n.props?.label === 'ذخیره رمز جدید')[0].props.onPress();
+  assert.equal(calls, 0);
+  assert.ok(findAll(render(), n => n.type === 'InlineMessage' && n.props.error).length);
+  findAll(render(), n => n.type === 'Field' && n.props.label === 'رمز جدید')[0].props.onChangeText('StrongPass42');
+  const save = findAll(render(), n => n.props?.label === 'ذخیره رمز جدید')[0].props.onPress;
+  const first = save(); await save();
+  assert.equal(calls, 1);
+  finish(); await first;
+  assert.equal(findAll(render(), n => n.type === 'Field' && n.props.label === 'رمز جدید')[0].props.value, '');
+});

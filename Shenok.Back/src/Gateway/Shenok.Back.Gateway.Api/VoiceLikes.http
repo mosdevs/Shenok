@@ -1,0 +1,19 @@
+@gateway = http://127.0.0.1:5080
+@accessToken = replace-with-local-verified-access-token
+@voiceId = 00000000-0000-4000-8000-000000000001
+
+### دریافت پسندهای حساب جاری برای قسمت‌های مشخص
+GET {{gateway}}/voice-likes?voiceIds={{voiceId}}
+Authorization: Bearer {{accessToken}}
+
+### ثبت پسند؛ قسمت باید موجود و برای حساب باز شده باشد
+POST {{gateway}}/voices/{{voiceId}}/like
+Authorization: Bearer {{accessToken}}
+
+### حذف پسند؛ تکرار آن نیز ۲۰۴ برمی‌گرداند
+DELETE {{gateway}}/voices/{{voiceId}}/like
+Authorization: Bearer {{accessToken}}
+
+### شناسهٔ نامعتبر؛ پاسخ ۴۰۰
+GET {{gateway}}/voice-likes?voiceIds=invalid
+Authorization: Bearer {{accessToken}}
